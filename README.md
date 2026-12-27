@@ -4,9 +4,10 @@ LibVLC-powered minimalist dark Android video player designed for English–Burme
 
 ## Download APK
 
-Go to the [Releases](../../releases/latest) page and download `DualSubPlayer.apk` (`v2.0.0`).
+- **Direct download:** [DualSubPlayer.apk (`v2.0.0`, 47.2 MB)](https://github.com/soethuta641-hash/DualSubPlayer/raw/main/DualSubPlayer.apk)
+- Or open [`DualSubPlayer.apk`](./DualSubPlayer.apk) in the repo and tap **Download raw file**.
 
-> **Note:** Built with `org.videolan.android:libvlc-all:3.6.5` (`arm64-v8a` and `armeabi-v7a`), so the APK is ~48 MB and supports virtually all video, audio, and subtitle formats natively.
+> **Note:** Built with `org.videolan.android:libvlc-all:3.6.5` (`arm64-v8a` and `armeabi-v7a`), supporting virtually all video, audio, and subtitle formats natively.
 
 ## Features
 
