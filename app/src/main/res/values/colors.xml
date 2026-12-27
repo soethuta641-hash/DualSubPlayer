@@ -1,0 +1,6 @@
+<resources>
+    <color name="bg_canvas">#050506</color>
+    <color name="bg_chrome">#121215</color>
+    <color name="splash_bg">#0C0D11</color>
+    <color name="accent">#E8841A</color>
+</resources>

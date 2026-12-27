@@ -1,0 +1,3321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>DualSub Player</title>
+    <style>
+        @font-face { font-family: 'Poppins'; src: url('fonts/Poppins-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+        @font-face { font-family: 'Poppins'; src: url('fonts/Poppins-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
+        @font-face { font-family: 'Poppins'; src: url('fonts/Poppins-SemiBold.ttf') format('truetype'); font-weight: 600 700; font-style: normal; font-display: swap; }
+        @font-face { font-family: 'Padauk'; src: url('fonts/Padauk-Regular.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
+        @font-face { font-family: 'Padauk'; src: url('fonts/Padauk-Bold.ttf') format('truetype'); font-weight: 600 700; font-style: normal; font-display: swap; }
+
+        :root {
+            --bg-lib: #0e0e11;
+            --bg-bar: #121216;
+            --bg-sheet: #17171c;
+            --bg-elev: #222228;
+            --bg-recess: #0f0f13;
+            --line: rgba(255, 255, 255, 0.07);
+            --line-strong: rgba(255, 255, 255, 0.15);
+            --ink: #f3f3f6;
+            --ink-2: #a0a0aa;
+            --ink-3: #686873;
+            --accent: #e8841a;
+            --accent-hover: #f59632;
+            --accent-soft: rgba(232, 132, 26, 0.16);
+            --green: #38b878;
+            --red: #e05a5a;
+            --ease: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+
+            /* Live Subtitle Styles */
+            --en-color: #ffffff;
+            --en-opacity: 1;
+            --en-size: 19px;
+            --en-weight: 500;
+            --en-font: 'Poppins', system-ui, sans-serif;
+            --en-shadow: 1.5px 1.5px 0 #000, -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 0 2px 6px rgba(0,0,0,0.88);
+            --my-color: #f0c419;
+            --my-opacity: 1;
+            --my-size: 20px;
+            --my-weight: 500;
+            --my-font: 'Padauk', 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
+            --my-shadow: 1.5px 1.5px 0 #000, -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 0 2px 6px rgba(0,0,0,0.92);
+            --sub-bg: rgba(0, 0, 0, 0);
+            --sub-pad-x: 6px;
+            --sub-pad-y: 2px;
+            --sub-radius: 7px;
+            --sub-gap: 5px;
+            --sub-bottom-pos: 9%;
+            --sub-top-pos: 6%;
+            --sub-max-width: 90%;
+            --video-brightness: 1;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg-lib);
+            color: var(--ink);
+            font-family: 'Poppins', 'Padauk', system-ui, -apple-system, sans-serif;
+            font-size: 13px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        button, input, select { font-family: inherit; color: inherit; }
+        button { background: none; border: none; cursor: pointer; }
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
+
+        .ico {
+            width: 20px; height: 20px; display: block; flex-shrink: 0;
+            fill: none; stroke: currentColor; stroke-width: 1.8;
+            stroke-linecap: round; stroke-linejoin: round;
+        }
+        .ico-sm { width: 17px; height: 17px; }
+        .ico-lg { width: 26px; height: 26px; }
+        .ico-fill { fill: currentColor; stroke: none; }
+        .hidden { display: none !important; }
+        .hidden-input { display: none; }
+
+        /* ========== VIEW 1: VLC-STYLE VIDEO LIBRARY ========== */
+        #library-view {
+            width: 100%;
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-lib);
+            overflow: hidden;
+        }
+
+        .lib-header {
+            height: 54px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 8px 0 14px;
+            background: var(--bg-lib);
+            gap: 8px;
+        }
+        .lib-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .lib-brand h1 {
+            font-size: 19px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            color: var(--ink);
+            white-space: nowrap;
+        }
+        .lib-actions {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+        }
+        .icon-btn {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--ink-2);
+            transition: background var(--ease), color var(--ease);
+        }
+        .icon-btn:active { background: rgba(255,255,255,0.1); color: var(--ink); }
+        .icon-btn.active { color: var(--accent); }
+
+        .lib-search-wrap {
+            padding: 0 14px 10px;
+            display: none;
+            flex-shrink: 0;
+        }
+        .lib-search-wrap.open { display: block; }
+        .search-input {
+            width: 100%;
+            height: 38px;
+            border-radius: 10px;
+            border: 1px solid var(--line-strong);
+            background: var(--bg-sheet);
+            padding: 0 13px;
+            font-size: 13px;
+            color: var(--ink);
+            outline: none;
+        }
+        .search-input:focus { border-color: var(--accent); }
+        .search-input::placeholder { color: var(--ink-3); }
+
+        /* Folder filter chips */
+        .folder-chips {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 0 14px 10px;
+            overflow-x: auto;
+            flex-shrink: 0;
+            scrollbar-width: none;
+        }
+        .folder-chips::-webkit-scrollbar { display: none; }
+        .f-chip {
+            height: 30px;
+            padding: 0 12px;
+            border-radius: 99px;
+            background: var(--bg-sheet);
+            border: 1px solid var(--line);
+            color: var(--ink-2);
+            font-size: 12px;
+            font-weight: 500;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .f-chip.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #0e0e11;
+            font-weight: 600;
+        }
+
+        .linked-sub-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            margin: 0 14px 8px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: rgba(232, 132, 26, 0.1);
+            border: 1px solid rgba(232, 132, 26, 0.25);
+            font-size: 11.5px;
+            color: #f3c180;
+            flex-shrink: 0;
+        }
+        .linked-sub-bar.visible { display: flex; }
+
+        /* Video List Body */
+        .lib-body {
+            flex: 1;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        .video-row {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            padding: 9px 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+            cursor: pointer;
+            transition: background 120ms ease;
+        }
+        .video-row:active { background: rgba(255, 255, 255, 0.06); }
+
+        .v-thumb {
+            position: relative;
+            width: 116px;
+            height: 66px;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #1a1a20;
+            flex-shrink: 0;
+            display: grid;
+            place-items: center;
+            color: var(--ink-3);
+        }
+        .v-thumb img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .v-dur {
+            position: absolute;
+            right: 4px;
+            bottom: 4px;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.78);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 500;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.4;
+        }
+        .v-prog-bg {
+            position: absolute;
+            left: 0; right: 0; bottom: 0;
+            height: 3px;
+            background: rgba(255,255,255,0.22);
+        }
+        .v-prog-fill {
+            height: 100%;
+            background: var(--accent);
+        }
+
+        .v-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .v-title {
+            font-size: 13.5px;
+            font-weight: 500;
+            color: var(--ink);
+            line-height: 1.32;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+        }
+        .v-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            color: var(--ink-3);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cc-tag {
+            font-size: 9.5px;
+            font-weight: 600;
+            padding: 1px 4px;
+            border-radius: 3px;
+            background: rgba(232, 132, 26, 0.18);
+            color: var(--accent);
+            border: 1px solid rgba(232, 132, 26, 0.35);
+            flex-shrink: 0;
+        }
+
+        /* Empty / Permission state */
+        .center-state {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 36px 28px;
+            gap: 14px;
+        }
+        .center-emblem {
+            width: 68px; height: 68px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--line-strong);
+            display: grid;
+            place-items: center;
+        }
+        .center-state h2 { font-size: 17px; font-weight: 600; color: var(--ink); }
+        .center-state p { font-size: 12.5px; color: var(--ink-2); max-width: 280px; line-height: 1.55; }
+
+        /* Buttons */
+        .btn {
+            height: 36px; padding: 0 16px; border-radius: 9px;
+            border: 1px solid var(--line-strong); background: var(--bg-elev);
+            color: var(--ink); font-size: 12.5px; font-weight: 500;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            white-space: nowrap;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: #0e0e11; font-weight: 600; }
+        .btn-ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+        .btn-danger { background: transparent; border-color: rgba(224,90,90,0.38); color: #f08484; }
+        .btn-sm { height: 30px; padding: 0 11px; font-size: 11.5px; border-radius: 7px; }
+        .btn-icon-sm { width: 30px; padding: 0; }
+
+        /* Vocab Library Tab */
+        .vocab-lib-wrap { padding: 8px 14px 20px; display: flex; flex-direction: column; gap: 8px; }
+        .lib-footer-bar {
+            padding: 10px 14px;
+            border-top: 1px solid var(--line);
+            display: flex; gap: 8px; flex-shrink: 0;
+            background: var(--bg-lib);
+        }
+
+        /* Bottom Navigation (Library ONLY — completely absent inside Player!) */
+        .lib-nav {
+            height: 58px;
+            flex-shrink: 0;
+            background: var(--bg-bar);
+            border-top: 1px solid var(--line);
+            display: flex;
+            align-items: stretch;
+        }
+        .nav-tab {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--ink-3);
+            position: relative;
+        }
+        .nav-tab.active { color: var(--accent); }
+        .nav-badge {
+            position: absolute;
+            top: 7px;
+            left: calc(50% + 9px);
+            min-width: 16px;
+            height: 16px;
+            padding: 0 4px;
+            border-radius: 99px;
+            background: var(--accent);
+            color: #0e0e11;
+            font-size: 9.5px;
+            font-weight: 700;
+            display: grid;
+            place-items: center;
+        }
+
+        /* ========== VIEW 2: TRUE FULL-SCREEN VIDEO PLAYER ========== */
+        #player-view {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            background: #000;
+            z-index: 50;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #video-stage {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: #000;
+        }
+        #video-crop-frame {
+            position: relative;
+            width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+        }
+        #video-transform-wrap {
+            position: relative;
+            width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            transform-origin: center center;
+            transition: transform 130ms ease;
+        }
+        #video-player {
+            width: 100%; height: 100%;
+            object-fit: contain;
+            display: block;
+            background: #000;
+            filter: brightness(var(--video-brightness));
+            pointer-events: none;
+        }
+
+        #video-gesture-layer {
+            position: absolute;
+            inset: 0;
+            z-index: 5;
+            touch-action: none;
+        }
+
+        /* Floating AUTO-HIDING Top Overlay (NOT a permanent bar!) */
+        .p-top-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            z-index: 22;
+            padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 28px max(8px, env(safe-area-inset-left));
+            background: linear-gradient(to bottom, rgba(0,0,0,0.78), rgba(0,0,0,0.28) 65%, transparent);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 200ms ease;
+        }
+        #player-view.controls-visible .p-top-overlay,
+        #player-view.paused .p-top-overlay {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .p-title {
+            flex: 1;
+            min-width: 0;
+            font-size: 14px;
+            font-weight: 500;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-shadow: 0 1px 4px rgba(0,0,0,0.7);
+        }
+        .p-icon-btn {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255,255,255,0.94);
+            flex-shrink: 0;
+        }
+        .p-icon-btn:active { background: rgba(255,255,255,0.16); }
+
+        /* Subtitle Overlays */
+        .sub-layer {
+            position: absolute;
+            left: 0; right: 0;
+            z-index: 14;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+            gap: var(--sub-gap);
+            transition: bottom 180ms ease, top 180ms ease;
+        }
+        #top-sub-layer { top: var(--sub-top-pos); }
+        #bottom-sub-layer { bottom: var(--sub-bottom-pos); }
+        #player-view.controls-visible #bottom-sub-layer.auto-lift {
+            bottom: max(var(--sub-bottom-pos), 124px);
+        }
+        .sub-box {
+            max-width: var(--sub-max-width);
+            text-align: center;
+            background: var(--sub-bg);
+            padding: var(--sub-pad-y) var(--sub-pad-x);
+            border-radius: var(--sub-radius);
+            line-height: 1.48;
+            word-break: break-word;
+            display: none;
+            pointer-events: auto;
+        }
+        .sub-box.visible { display: inline-block; }
+        .sub-en {
+            font-family: var(--en-font);
+            font-size: var(--en-size);
+            font-weight: var(--en-weight);
+            color: var(--en-color);
+            opacity: var(--en-opacity);
+            text-shadow: var(--en-shadow);
+        }
+        .sub-my {
+            font-family: var(--my-font);
+            font-size: var(--my-size);
+            font-weight: var(--my-weight);
+            color: var(--my-color);
+            opacity: var(--my-opacity);
+            text-shadow: var(--my-shadow);
+            line-height: 1.62;
+        }
+        .sub-my.blurred { filter: blur(8px); cursor: pointer; }
+        .en-word { cursor: pointer; border-radius: 3px; }
+        .en-word:active { background: rgba(232,132,26,0.34); }
+        .peek-pill {
+            display: none; pointer-events: auto;
+            font-size: 11px; padding: 4px 10px; border-radius: 99px;
+            background: rgba(16,16,20,0.8); border: 1px solid var(--line-strong);
+            color: var(--ink-2);
+        }
+        .peek-pill.visible { display: inline-flex; align-items: center; gap: 5px; }
+
+        /* Floating Resume Banner */
+        #resume-banner {
+            position: absolute;
+            top: 62px; left: 50%; transform: translateX(-50%);
+            z-index: 30;
+            display: none; align-items: center; gap: 8px;
+            background: rgba(20,20,24,0.92); backdrop-filter: blur(12px);
+            border: 1px solid var(--line-strong);
+            padding: 6px 8px 6px 14px; border-radius: 99px;
+            font-size: 12px; white-space: nowrap;
+        }
+        #resume-banner.visible { display: flex; }
+
+        /* Center Gesture HUD */
+        #gesture-hud {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) scale(0.95);
+            z-index: 32; min-width: 126px;
+            padding: 12px 16px; border-radius: 12px;
+            background: rgba(12,12,15,0.84); backdrop-filter: blur(10px);
+            border: 1px solid var(--line-strong);
+            display: flex; flex-direction: column; align-items: center; gap: 8px;
+            opacity: 0; pointer-events: none; transition: opacity 150ms ease, transform 150ms ease;
+        }
+        #gesture-hud.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        .hud-row { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .hud-track { width: 100%; height: 3px; border-radius: 99px; background: rgba(255,255,255,0.2); overflow: hidden; }
+        .hud-fill { height: 100%; background: var(--accent); width: 50%; }
+
+        .seek-ripple {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            z-index: 28; padding: 10px 15px; border-radius: 99px;
+            background: rgba(12,12,15,0.72); border: 1px solid var(--line);
+            color: #fff; font-size: 13px; font-weight: 600;
+            opacity: 0; pointer-events: none; transition: opacity 170ms ease;
+        }
+        .seek-ripple.left { left: 10%; }
+        .seek-ripple.right { right: 10%; }
+        .seek-ripple.show { opacity: 1; }
+
+        /* Floating Word Popover */
+        #word-popover {
+            position: absolute; bottom: 132px; left: 50%; transform: translateX(-50%);
+            z-index: 38; width: min(390px, calc(100% - 24px));
+            background: rgba(22,22,27,0.96); backdrop-filter: blur(18px);
+            border: 1px solid var(--line-strong); border-radius: 12px;
+            padding: 13px; display: none; flex-direction: column; gap: 9px;
+            box-shadow: 0 18px 46px rgba(0,0,0,0.65);
+        }
+        #word-popover.visible { display: flex; }
+        .pop-head { display: flex; align-items: center; justify-content: space-between; }
+        .pop-word { font-size: 17px; font-weight: 600; color: var(--accent); }
+        .pop-en { font-size: 12.5px; color: var(--ink); background: var(--bg-recess); padding: 8px 10px; border-radius: 7px; line-height: 1.48; }
+        .pop-my { font-family: 'Padauk', sans-serif; font-size: 13.5px; color: #f0c419; line-height: 1.58; }
+        .pop-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+        /* Floating AUTO-HIDING Bottom Transport Bar (VLC Mobile Style) */
+        .p-bottom-overlay {
+            position: absolute;
+            left: 0; right: 0; bottom: 0;
+            z-index: 24;
+            padding: 24px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+            background: linear-gradient(to top, rgba(0,0,0,0.9), rgba(0,0,0,0.52) 60%, transparent);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 200ms ease;
+        }
+        #player-view.controls-visible .p-bottom-overlay,
+        #player-view.paused .p-bottom-overlay {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .time-seek-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .time-txt {
+            font-size: 11px;
+            font-variant-numeric: tabular-nums;
+            color: rgba(255,255,255,0.86);
+            min-width: 38px;
+            text-align: center;
+        }
+        .seek-area {
+            flex: 1; height: 22px; display: flex; align-items: center; cursor: pointer; touch-action: none;
+        }
+        .seek-rail {
+            position: relative; width: 100%; height: 3px; border-radius: 99px;
+            background: rgba(255,255,255,0.24);
+        }
+        .seek-buffer { position: absolute; inset: 0 auto 0 0; background: rgba(255,255,255,0.2); border-radius: 99px; }
+        .seek-ab {
+            position: absolute; top: -1px; bottom: -1px;
+            background: rgba(56,184,120,0.52); border-left: 2px solid var(--green); border-right: 2px solid var(--green);
+            display: none;
+        }
+        .seek-fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 99px; width: 0%; }
+        .seek-thumb {
+            position: absolute; top: 50%; left: 0%; width: 12px; height: 12px; border-radius: 50%;
+            background: var(--accent); transform: translate(-50%, -50%);
+            box-shadow: 0 1px 4px rgba(0,0,0,0.6);
+        }
+        .seek-bookmarks { position: absolute; inset: 0; pointer-events: none; }
+        .seek-mark { position: absolute; top: -3px; width: 2.5px; height: 9px; background: #f0c419; border-radius: 1px; transform: translateX(-50%); }
+
+        .p-controls-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+        }
+        .p-play-cluster {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+        }
+        .p-play-main {
+            width: 44px; height: 44px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.12);
+            color: #fff;
+            display: inline-flex; align-items: center; justify-content: center;
+        }
+        .p-play-main:active { background: var(--accent); color: #0e0e11; }
+
+        .p-tool-cluster {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+        }
+        .p-tool-btn {
+            height: 36px;
+            min-width: 38px;
+            padding: 0 8px;
+            border-radius: 8px;
+            color: rgba(255,255,255,0.88);
+            font-size: 11px;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .p-tool-btn:active { background: rgba(255,255,255,0.14); }
+        .p-tool-btn.active { color: var(--accent); }
+        .p-tool-btn.green { color: var(--green); }
+
+        @media (max-width: 560px) {
+            .p-controls-row { flex-direction: column; gap: 2px; }
+            .p-play-cluster { width: 100%; justify-content: center; gap: 14px; }
+            .p-tool-cluster { width: 100%; justify-content: space-around; }
+            #player-view.controls-visible #bottom-sub-layer.auto-lift {
+                bottom: max(var(--sub-bottom-pos), 156px);
+            }
+        }
+
+        /* ========== Bottom Sheets (Subtitles / Screen / Speed / Study) ========== */
+        .sheet-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 90;
+            background: rgba(0, 0, 0, 0.56);
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .sheet-backdrop.open { display: flex; }
+
+        .sheet {
+            width: min(560px, 100%);
+            max-height: 82dvh;
+            background: var(--bg-sheet);
+            border-top-left-radius: 18px;
+            border-top-right-radius: 18px;
+            border-top: 1px solid var(--line-strong);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .sheet-handle {
+            width: 36px; height: 4px; border-radius: 99px;
+            background: rgba(255,255,255,0.2);
+            margin: 9px auto 4px;
+            flex-shrink: 0;
+        }
+        .sheet-head {
+            height: 40px;
+            padding: 0 10px 0 16px;
+            display: flex; align-items: center; justify-content: space-between;
+            border-bottom: 1px solid var(--line);
+            flex-shrink: 0;
+        }
+        .sheet-head h2 { font-size: 14.5px; font-weight: 600; }
+        .sheet-tabs { padding: 10px 16px 0; flex-shrink: 0; }
+        .sheet-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px 16px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .sheet-pane { display: none; flex-direction: column; gap: 14px; }
+        .sheet-pane.active { display: flex; }
+
+        .group {
+            display: flex; flex-direction: column; gap: 9px;
+            padding-bottom: 12px; border-bottom: 1px solid var(--line);
+            flex-shrink: 0;
+        }
+        .group:last-child { border-bottom: none; padding-bottom: 0; }
+        .group-title { font-size: 11px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.05em; }
+
+        .segmented {
+            display: flex; padding: 3px; gap: 2px;
+            border-radius: 9px; background: var(--bg-recess); border: 1px solid var(--line);
+        }
+        .seg-btn {
+            flex: 1; height: 29px; border-radius: 6px;
+            font-size: 12px; font-weight: 500; color: var(--ink-2);
+        }
+        .seg-btn.active { background: var(--bg-elev); color: var(--ink); }
+
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+
+        .chip-btn {
+            height: 33px; padding: 0 8px; border-radius: 8px;
+            border: 1px solid var(--line); background: var(--bg-recess);
+            color: var(--ink-2); font-size: 12px; font-weight: 500;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .chip-btn.active {
+            background: var(--accent-soft);
+            border-color: rgba(232,132,26,0.58);
+            color: var(--accent); font-weight: 600;
+        }
+
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        .field-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-2); }
+        .field-val { font-size: 11.5px; color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 500; }
+
+        input[type="range"].slider {
+            -webkit-appearance: none; appearance: none;
+            width: 100%; height: 22px; background: transparent; cursor: pointer;
+        }
+        input[type="range"].slider::-webkit-slider-runnable-track { height: 3px; border-radius: 99px; background: rgba(255,255,255,0.22); }
+        input[type="range"].slider::-webkit-slider-thumb {
+            -webkit-appearance: none; appearance: none;
+            width: 14px; height: 14px; margin-top: -5.5px; border-radius: 50%;
+            background: var(--accent); border: 2px solid #fff;
+        }
+
+        .select-dark {
+            -webkit-appearance: none; appearance: none;
+            width: 100%; height: 34px; padding: 0 28px 0 10px;
+            border-radius: 8px; border: 1px solid var(--line);
+            background-color: var(--bg-recess);
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a0a0aa' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 9px center;
+            color: var(--ink); font-size: 12px;
+        }
+        .select-dark option { background: #1a1a1f; color: #f3f3f6; }
+
+        .swatch-box {
+            height: 34px; padding: 0 9px; border-radius: 8px;
+            border: 1px solid var(--line); background: var(--bg-recess);
+            display: flex; align-items: center; gap: 8px;
+        }
+        .swatch-box input[type="color"] {
+            -webkit-appearance: none; appearance: none;
+            width: 20px; height: 20px; border: 1px solid rgba(255,255,255,0.22);
+            border-radius: 4px; background: none; padding: 0;
+        }
+        .swatch-box input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        .swatch-box input[type="color"]::-webkit-color-swatch { border: none; }
+
+        .preview-stage {
+            background: linear-gradient(155deg, #252c36 0%, #16181e 58%, #2a241d 100%);
+            border: 1px solid var(--line-strong);
+            border-radius: 10px;
+            padding: 16px 12px;
+            min-height: 104px;
+            flex-shrink: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sub-gap);
+        }
+
+        .media-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding: 10px 12px; border-radius: 10px;
+            background: var(--bg-recess); border: 1px solid var(--line);
+        }
+        .media-meta { flex: 1; min-width: 0; }
+        .media-label { font-size: 12.5px; font-weight: 500; }
+        .media-file { font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+        .media-file.ok { color: var(--green); }
+
+        .sync-bar { display: flex; gap: 5px; }
+        .sync-bar .btn { flex: 1; padding: 0 4px; }
+
+        .toggle-line { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--ink-2); }
+        .switch { position: relative; width: 38px; height: 21px; flex-shrink: 0; }
+        .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+        .switch-track { position: absolute; inset: 0; border-radius: 99px; background: rgba(255,255,255,0.18); cursor: pointer; transition: background var(--ease); }
+        .switch-track::after { content: ''; position: absolute; width: 15px; height: 15px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: transform var(--ease); }
+        .switch input:checked + .switch-track { background: var(--accent); }
+        .switch input:checked + .switch-track::after { transform: translateX(17px); }
+
+        .cue-card {
+            padding: 10px 11px; border-radius: 9px;
+            background: var(--bg-recess); border: 1px solid transparent;
+            display: flex; flex-direction: column; gap: 3px; cursor: pointer;
+        }
+        .cue-card.active { background: var(--accent-soft); border-color: rgba(232,132,26,0.4); }
+        .cue-meta { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+        .cue-en { font-size: 12.5px; color: var(--ink); line-height: 1.44; }
+        .cue-my { font-family: 'Padauk', sans-serif; font-size: 13px; color: #f0c419; line-height: 1.54; }
+        .cue-word { font-size: 13.5px; font-weight: 600; color: var(--accent); }
+        .note-field { margin-top: 4px; height: 30px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-sheet); font-size: 12px; color: var(--ink); outline: none; }
+
+        #toast {
+            position: fixed; bottom: 72px; left: 50%; transform: translate(-50%, 10px);
+            z-index: 80; padding: 7px 14px; border-radius: 99px;
+            background: rgba(22,22,28,0.94); border: 1px solid var(--line-strong);
+            color: var(--ink); font-size: 12px;
+            opacity: 0; pointer-events: none; transition: opacity 180ms ease, transform 180ms ease;
+            white-space: nowrap; max-width: calc(100vw - 28px); overflow: hidden; text-overflow: ellipsis;
+        }
+        #player-view:not(.hidden) ~ #toast {
+            bottom: auto;
+            top: 112px;
+            transform: translate(-50%, -8px);
+        }
+        #toast.show,
+        #player-view:not(.hidden) ~ #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+        @media (orientation: landscape) and (max-height: 520px) {
+            .sheet { max-height: 92dvh; }
+            .preview-stage { min-height: 76px; padding: 10px; }
+        }
+        /* Transparent overlay mode when native LibVLC renders behind WebView */
+        html.vlc-playing,
+        body.vlc-playing,
+        body.vlc-playing #player-view,
+        body.vlc-playing #video-stage,
+        body.vlc-playing #video-crop-frame,
+        body.vlc-playing #video-transform-wrap {
+            background: transparent !important;
+        }
+        body.vlc-playing #video-player {
+            display: none !important;
+        }
+
+        /* Screen lock shield blocks every accidental touch during playback (must sit above #player-view z-index: 50) */
+        #player-view.locked .p-top-overlay,
+        #player-view.locked .p-bottom-overlay,
+        #player-view.locked #resume-banner,
+        #player-view.locked #gesture-hud {
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+        #lock-shield {
+            position: fixed;
+            inset: 0;
+            z-index: 70;
+            background: transparent;
+            touch-action: none;
+        }
+        #unlock-btn {
+            position: fixed;
+            top: max(18px, env(safe-area-inset-top));
+            left: max(16px, env(safe-area-inset-left));
+            z-index: 75;
+            height: 44px;
+            padding: 0 15px 0 12px;
+            border-radius: 99px;
+            background: rgba(16, 16, 20, 0.84);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: var(--accent);
+            font-size: 12.5px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            backdrop-filter: blur(10px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 180ms ease;
+        }
+        #unlock-btn.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Row 3-dot action button (Rename / Delete / Info) */
+        .v-more-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--ink-3);
+        }
+        .v-more-btn:active {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--ink);
+        }
+        .action-row-btn {
+            width: 100%;
+            height: 44px;
+            padding: 0 12px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: var(--ink);
+            font-size: 13.5px;
+            font-weight: 500;
+            text-align: left;
+        }
+        .action-row-btn:active { background: rgba(255, 255, 255, 0.08); }
+        .action-row-btn.danger { color: #f08484; }
+        .info-kv {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 7px 0;
+            border-bottom: 1px solid var(--line);
+            font-size: 12px;
+        }
+        .info-kv:last-child { border-bottom: none; }
+        .info-k { color: var(--ink-3); flex-shrink: 0; }
+        .info-v { color: var(--ink); text-align: right; word-break: break-word; }
+    </style>
+</head>
+<body>
+
+    <!-- Hidden pickers -->
+    <input type="file" id="manual-video-file" class="hidden-input" accept=".mp4,.mkv,.webm,.mov,.avi,video/*">
+    <input type="file" id="en-srt-file" class="hidden-input" accept=".srt,.vtt,text/vtt,application/x-subrip">
+    <input type="file" id="my-srt-file" class="hidden-input" accept=".srt,.vtt,text/vtt,application/x-subrip">
+
+    <!-- ==================== VIEW 1: VLC VIDEO LIBRARY ==================== -->
+    <div id="library-view">
+        <header class="lib-header">
+            <div class="lib-brand">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f3f3f6" stroke-width="1.9"><circle cx="12" cy="12" r="9.5"/><path d="M10 8.3v7.4l6.2-3.7z" fill="#f3f3f6" stroke="none"/></svg>
+                <h1 id="lib-heading">Videos</h1>
+            </div>
+            <div class="lib-actions">
+                <button id="lib-search-btn" class="icon-btn" title="Search videos">
+                    <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                </button>
+                <button id="lib-refresh-btn" class="icon-btn" title="Rescan videos">
+                    <svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+                </button>
+                <button id="lib-subfolder-btn" class="icon-btn" title="Link subtitle folder">
+                    <svg class="ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><path d="M9 14h6"/></svg>
+                </button>
+                <button id="lib-browse-btn" class="icon-btn" title="Open video file manually">
+                    <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <div id="lib-search-wrap" class="lib-search-wrap">
+            <input id="lib-search-input" class="search-input" type="search" placeholder="Search videos…">
+        </div>
+
+        <div id="folder-chips" class="folder-chips hidden"></div>
+
+        <div id="linked-sub-bar" class="linked-sub-bar">
+            <span id="linked-sub-label">Subtitle folder: —</span>
+            <button id="unlink-sub-btn" class="btn btn-ghost btn-sm" style="height:24px; padding:0 6px; color:#f3c180;">Remove</button>
+        </div>
+
+        <!-- Videos Tab Pane -->
+        <div id="lib-pane-videos" class="lib-body">
+            <!-- Permission Prompt -->
+            <div id="perm-state" class="center-state hidden">
+                <div class="center-emblem">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#f3f3f6" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M10 8.3v7.4l6.2-3.7z" fill="#f3f3f6" stroke="none"/></svg>
+                </div>
+                <h2>Access your videos</h2>
+                <p>Allow access so DualSub Player can list videos from your phone like VLC Player.</p>
+                <button id="grant-perm-btn" class="btn btn-primary">Allow Access</button>
+                <button id="perm-manual-btn" class="btn btn-ghost btn-sm">Open a video file manually</button>
+            </div>
+
+            <!-- Empty / No videos -->
+            <div id="empty-lib-state" class="center-state hidden">
+                <div class="center-emblem">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#686873" stroke-width="1.7"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3V9z"/></svg>
+                </div>
+                <h2>No videos found</h2>
+                <p>Put video files in your phone storage or tap + to pick a file directly.</p>
+                <button id="empty-browse-btn" class="btn btn-primary">Open Video File</button>
+            </div>
+
+            <!-- Rows container -->
+            <div id="video-list"></div>
+        </div>
+
+        <!-- Vocabulary Tab Pane -->
+        <div id="lib-pane-vocab" class="lib-body hidden">
+            <div class="vocab-lib-wrap" id="lib-vocab-list"></div>
+        </div>
+        <div id="lib-vocab-footer" class="lib-footer-bar hidden">
+            <button id="lib-export-csv-btn" class="btn btn-primary btn-sm" style="flex:1; height:36px;">Export PDF</button>
+            <button id="lib-clear-vocab-btn" class="btn btn-danger btn-sm" style="height:36px;">Clear</button>
+        </div>
+
+        <!-- VLC-style bottom tab navigation (Library ONLY) -->
+        <nav class="lib-nav" aria-label="Library navigation">
+            <button class="nav-tab active" data-lib-tab="videos">
+                <svg class="ico" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+                <span>Videos</span>
+            </button>
+            <button class="nav-tab" data-lib-tab="vocab">
+                <svg class="ico" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                <span>Vocabulary</span>
+                <span id="lib-vocab-badge" class="nav-badge hidden">0</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ==================== VIEW 2: FULL-SCREEN VIDEO PLAYER ==================== -->
+    <div id="player-view" class="paused controls-visible hidden">
+        <div id="video-stage">
+            <div id="video-crop-frame">
+                <div id="video-transform-wrap">
+                    <video id="video-player" playsinline preload="metadata" crossorigin="anonymous"></video>
+                </div>
+            </div>
+
+            <div id="video-gesture-layer"></div>
+
+            <!-- Auto-hiding floating TOP overlay (NO permanent top bar!) -->
+            <div class="p-top-overlay">
+                <button id="p-back-btn" class="p-icon-btn" title="Back to videos">
+                    <svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+                <div id="p-title" class="p-title">Video</div>
+                <button id="p-lock-btn" class="p-icon-btn" title="Lock screen">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                </button>
+                <button id="p-rotate-btn" class="p-icon-btn" title="Rotate screen">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-9 9c-2.5 0-4.8-1-6.4-2.6L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 9-9c2.5 0 4.8 1 6.4 2.6L21 8"/><path d="M21 3v5h-5"/></svg>
+                </button>
+                <button id="p-study-btn" class="p-icon-btn" title="Transcript & Vocabulary">
+                    <svg class="ico" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/></svg>
+                </button>
+            </div>
+
+            <!-- Resume Prompt -->
+            <div id="resume-banner">
+                <span id="resume-text">Resume from 00:00?</span>
+                <button id="resume-yes-btn" class="btn btn-primary btn-sm" style="height:26px;">Resume</button>
+                <button id="resume-no-btn" class="btn btn-ghost btn-sm btn-icon-sm" style="height:26px;">✕</button>
+            </div>
+
+            <!-- Subtitles -->
+            <div id="top-sub-layer" class="sub-layer"><div id="top-sub-box" class="sub-box"></div></div>
+            <div id="bottom-sub-layer" class="sub-layer auto-lift">
+                <div id="bottom-sub-1" class="sub-box"></div>
+                <div id="bottom-sub-2" class="sub-box"></div>
+                <button id="peek-hint-pill" class="peek-pill" type="button">Tap to peek Burmese</button>
+            </div>
+
+            <!-- Word Lookup Popover -->
+            <div id="word-popover">
+                <div class="pop-head">
+                    <span id="pop-word" class="pop-word">word</span>
+                    <button id="pop-close" class="btn btn-ghost btn-sm btn-icon-sm">✕</button>
+                </div>
+                <div id="pop-en" class="pop-en"></div>
+                <div id="pop-my" class="pop-my"></div>
+                <div class="pop-actions">
+                    <button id="pop-save-word" class="btn btn-primary btn-sm">Save Word</button>
+                    <button id="pop-save-line" class="btn btn-sm">Save Line</button>
+                    <button id="pop-copy" class="btn btn-sm">Copy</button>
+                    <a id="pop-translate" class="btn btn-sm" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Translate</a>
+                </div>
+            </div>
+
+            <!-- Center Gesture HUD -->
+            <div id="gesture-hud">
+                <div class="hud-row"><span id="hud-icon-wrap"></span><span id="hud-text">100%</span></div>
+                <div class="hud-track"><div id="hud-fill" class="hud-fill"></div></div>
+            </div>
+
+            <!-- Double-tap Ripples -->
+            <div id="seek-left" class="seek-ripple left">-5s</div>
+            <div id="seek-right" class="seek-ripple right">+5s</div>
+
+            <!-- Auto-hiding floating BOTTOM transport overlay -->
+            <div class="p-bottom-overlay">
+                <div class="time-seek-row">
+                    <span id="cur-time" class="time-txt">00:00</span>
+                    <div id="seek-area" class="seek-area">
+                        <div class="seek-rail">
+                            <div id="seek-buffer" class="seek-buffer"></div>
+                            <div id="seek-ab" class="seek-ab"></div>
+                            <div id="seek-fill" class="seek-fill"></div>
+                            <div id="seek-bookmarks" class="seek-bookmarks"></div>
+                            <div id="seek-thumb" class="seek-thumb"></div>
+                        </div>
+                    </div>
+                    <span id="dur-time" class="time-txt">00:00</span>
+                </div>
+
+                <div class="p-controls-row">
+                    <div class="p-play-cluster">
+                        <button id="prev-btn" class="p-icon-btn" title="Previous line">
+                            <svg class="ico" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20" fill="currentColor" stroke="none"/><line x1="5" y1="5" x2="5" y2="19"/></svg>
+                        </button>
+                        <button id="play-btn" class="p-play-main" title="Play / Pause">
+                            <svg id="play-icon" class="ico ico-lg ico-fill" viewBox="0 0 24 24"><path d="M7 4.8v14.4L19 12z"/></svg>
+                        </button>
+                        <button id="next-btn" class="p-icon-btn" title="Next line">
+                            <svg class="ico" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                        </button>
+                        <button id="replay-btn" class="p-icon-btn" title="Replay line">
+                            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                        </button>
+                    </div>
+
+                    <div class="p-tool-cluster">
+                        <button id="p-sub-btn" class="p-tool-btn active">
+                            <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 13h4M15 13h2M7 16h2M13 16h4"/></svg>
+                            <span>Subtitles</span>
+                        </button>
+                        <button id="p-screen-btn" class="p-tool-btn">
+                            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+                            <span id="p-screen-label">Fit</span>
+                        </button>
+                        <button id="p-more-btn" class="p-tool-btn">
+                            <span id="p-speed-label">1×</span>
+                        </button>
+                        <button id="p-save-btn" class="p-tool-btn" title="Save line">
+                            <svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Full-screen lock shield & floating unlock button -->
+    <div id="lock-shield" class="hidden"></div>
+    <button id="unlock-btn" type="button">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>
+        <span>Tap to Unlock</span>
+    </button>
+
+    <!-- ==================== SHEET: SUBTITLES (VLC OPTIONS) ==================== -->
+    <div id="sub-sheet" class="sheet-backdrop">
+        <div class="sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-head">
+                <h2>Subtitles</h2>
+                <button class="icon-btn" style="width:34px;height:34px;" data-close="sub-sheet">✕</button>
+            </div>
+            <div class="sheet-tabs">
+                <div class="segmented">
+                    <button class="seg-btn active" data-sub-tab="tracks">Tracks</button>
+                    <button class="seg-btn" data-sub-tab="style">Style</button>
+                    <button class="seg-btn" data-sub-tab="sync">Sync</button>
+                </div>
+            </div>
+            <div class="sheet-body">
+                <!-- Tracks Tab -->
+                <div id="sub-pane-tracks" class="sheet-pane active">
+                    <div class="group">
+                        <div class="group-title">Subtitle Files</div>
+                        <div class="media-row">
+                            <div class="media-meta">
+                                <div class="media-label">English (.srt / .vtt)</div>
+                                <div id="en-meta" class="media-file">Not loaded</div>
+                            </div>
+                            <button id="clear-en-btn" class="btn btn-ghost btn-sm btn-icon-sm hidden">✕</button>
+                            <button id="pick-en-btn" class="btn btn-sm">Choose</button>
+                        </div>
+                        <div class="media-row">
+                            <div class="media-meta">
+                                <div class="media-label">Burmese (.srt / .vtt)</div>
+                                <div id="my-meta" class="media-file">Not loaded</div>
+                            </div>
+                            <button id="clear-my-btn" class="btn btn-ghost btn-sm btn-icon-sm hidden">✕</button>
+                            <button id="pick-my-btn" class="btn btn-sm">Choose</button>
+                        </div>
+                        <button id="sheet-link-folder-btn" class="btn btn-sm" style="align-self:flex-start;">Link Subtitles Folder (Auto-match)</button>
+                    </div>
+
+                    <div id="vlc-subs-group" class="group hidden">
+                        <div class="group-title">Original Subtitle Tracks (VLC)</div>
+                        <div id="vlc-subs-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+                    </div>
+
+                    <div id="embedded-subs-group" class="group hidden">
+                        <div class="group-title">Embedded Subtitles</div>
+                        <div id="embedded-subs-list" style="display:flex; flex-direction:column; gap:7px;"></div>
+                    </div>
+
+                    <div class="group">
+                        <div class="group-title">Display Mode</div>
+                        <div class="grid-2" id="mode-grid">
+                            <button class="chip-btn" data-mode="stacked-my-en">Bottom MY / EN</button>
+                            <button class="chip-btn" data-mode="stacked-en-my">Bottom EN / MY</button>
+                            <button class="chip-btn" data-mode="split-my-en">Split MY Top</button>
+                            <button class="chip-btn" data-mode="split-en-my">Split EN Top</button>
+                            <button class="chip-btn" data-mode="en">English Only</button>
+                            <button class="chip-btn" data-mode="my">Burmese Only</button>
+                            <button class="chip-btn" data-mode="blur-my">Blur MY (Peek)</button>
+                            <button class="chip-btn" data-mode="off">Off</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Style Tab (VLC) -->
+                <div id="sub-pane-style" class="sheet-pane">
+                    <div class="preview-stage">
+                        <span id="preview-my" class="sub-box sub-my visible">မင်္ဂလာပါ၊ အင်္ဂလိပ်စာ လေ့လာရတာ လွယ်ကူပါတယ်။</span>
+                        <span id="preview-en" class="sub-box sub-en visible">Hello, learning English is easy.</span>
+                    </div>
+
+                    <div class="group">
+                        <div class="group-title">VLC Presets</div>
+                        <div class="grid-3" id="preset-grid">
+                            <button class="chip-btn" data-preset="classic">Classic VLC</button>
+                            <button class="chip-btn" data-preset="cinema">Cinema</button>
+                            <button class="chip-btn" data-preset="boxed">Boxed</button>
+                            <button class="chip-btn" data-preset="solid">Solid Bar</button>
+                            <button class="chip-btn" data-preset="highcontrast">High Contrast</button>
+                            <button class="chip-btn" data-preset="minimal">Minimal</button>
+                        </div>
+                    </div>
+
+                    <div class="group">
+                        <div class="field-head">
+                            <span class="group-title">Track</span>
+                            <div class="segmented" style="width:168px;">
+                                <button class="seg-btn active" data-track-edit="en">English</button>
+                                <button class="seg-btn" data-track-edit="my">Burmese</button>
+                            </div>
+                        </div>
+
+                        <div id="track-en-controls" style="display:flex; flex-direction:column; gap:10px;">
+                            <div class="grid-2">
+                                <div class="field">
+                                    <label class="field-head">Font</label>
+                                    <select id="en-font" class="select-dark">
+                                        <option value="'Poppins', system-ui, sans-serif">Poppins</option>
+                                        <option value="system-ui, sans-serif">System Sans</option>
+                                        <option value="Georgia, serif">Serif</option>
+                                        <option value="monospace">Mono</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label class="field-head">Weight</label>
+                                    <select id="en-weight" class="select-dark">
+                                        <option value="400">Regular</option>
+                                        <option value="500">Medium</option>
+                                        <option value="700">Bold</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid-2">
+                                <div class="field"><div class="field-head"><span>Size</span><span id="en-size-val" class="field-val">19px</span></div><input id="en-size" class="slider" type="range" min="12" max="44" value="19"></div>
+                                <div class="field"><div class="field-head"><span>Opacity</span><span id="en-opacity-val" class="field-val">100%</span></div><input id="en-opacity" class="slider" type="range" min="25" max="100" step="5" value="100"></div>
+                            </div>
+                            <label class="swatch-box"><input id="en-color" type="color" value="#ffffff"><span id="en-color-hex" style="font-size:11.5px; color:var(--ink-2);">#FFFFFF</span></label>
+                        </div>
+
+                        <div id="track-my-controls" style="display:none; flex-direction:column; gap:10px;">
+                            <div class="grid-2">
+                                <div class="field">
+                                    <label class="field-head">Font</label>
+                                    <select id="my-font" class="select-dark">
+                                        <option value="'Padauk', 'Noto Sans Myanmar', sans-serif">Padauk</option>
+                                        <option value="'Noto Sans Myanmar', 'Myanmar Text', sans-serif">Noto Myanmar</option>
+                                        <option value="sans-serif">System</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label class="field-head">Weight</label>
+                                    <select id="my-weight" class="select-dark">
+                                        <option value="400">Regular</option>
+                                        <option value="500">Medium</option>
+                                        <option value="700">Bold</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid-2">
+                                <div class="field"><div class="field-head"><span>Size</span><span id="my-size-val" class="field-val">20px</span></div><input id="my-size" class="slider" type="range" min="12" max="48" value="20"></div>
+                                <div class="field"><div class="field-head"><span>Opacity</span><span id="my-opacity-val" class="field-val">100%</span></div><input id="my-opacity" class="slider" type="range" min="25" max="100" step="5" value="100"></div>
+                            </div>
+                            <label class="swatch-box"><input id="my-color" type="color" value="#f0c419"><span id="my-color-hex" style="font-size:11.5px; color:var(--ink-2);">#F0C419</span></label>
+                        </div>
+                    </div>
+
+                    <div class="group">
+                        <div class="group-title">Edge &amp; Background</div>
+                        <div class="grid-2">
+                            <div class="field">
+                                <label class="field-head">Edge Effect</label>
+                                <select id="edge-style" class="select-dark">
+                                    <option value="none">None</option>
+                                    <option value="outline-thin">Outline (Thin)</option>
+                                    <option value="outline-med">Outline (Med)</option>
+                                    <option value="outline-thick">Outline (Thick)</option>
+                                    <option value="shadow">Drop Shadow</option>
+                                    <option value="outline-shadow">Outline + Shadow</option>
+                                    <option value="raised">Raised</option>
+                                    <option value="depressed">Depressed</option>
+                                </select>
+                            </div>
+                            <div class="field"><label class="field-head">Edge Color</label><label class="swatch-box"><input id="edge-color" type="color" value="#000000"><span id="edge-color-hex" style="font-size:11.5px; color:var(--ink-2);">#000000</span></label></div>
+                        </div>
+                        <div class="grid-2">
+                            <div class="field"><div class="field-head"><span>Box Opacity</span><span id="bg-opacity-val" class="field-val">0%</span></div><input id="bg-opacity" class="slider" type="range" min="0" max="100" step="5" value="0"></div>
+                            <div class="field"><label class="field-head">Box Color</label><label class="swatch-box"><input id="bg-color" type="color" value="#000000"><span id="bg-color-hex" style="font-size:11.5px; color:var(--ink-2);">#000000</span></label></div>
+                        </div>
+                        <div class="segmented" id="box-shape-seg">
+                            <button class="seg-btn" data-box="tight">Tight</button>
+                            <button class="seg-btn active" data-box="pill">Pill</button>
+                            <button class="seg-btn" data-box="strip">Strip</button>
+                        </div>
+                    </div>
+
+                    <div class="group">
+                        <div class="group-title">Position &amp; Spacing</div>
+                        <div class="grid-2">
+                            <div class="field"><div class="field-head"><span>Bottom</span><span id="pos-bottom-val" class="field-val">9%</span></div><input id="pos-bottom" class="slider" type="range" min="2" max="42" value="9"></div>
+                            <div class="field"><div class="field-head"><span>Top (Split)</span><span id="pos-top-val" class="field-val">6%</span></div><input id="pos-top" class="slider" type="range" min="2" max="36" value="6"></div>
+                        </div>
+                        <div class="grid-2">
+                            <div class="field"><div class="field-head"><span>Line Gap</span><span id="sub-gap-val" class="field-val">5px</span></div><input id="sub-gap" class="slider" type="range" min="0" max="24" value="5"></div>
+                            <div class="field"><div class="field-head"><span>Max Width</span><span id="sub-width-val" class="field-val">90%</span></div><input id="sub-width" class="slider" type="range" min="50" max="100" step="2" value="90"></div>
+                        </div>
+                    </div>
+
+                    <button id="reset-styles-btn" class="btn btn-danger btn-sm">Reset Subtitle Styles</button>
+                </div>
+
+                <!-- Sync Tab -->
+                <div id="sub-pane-sync" class="sheet-pane">
+                    <div class="group">
+                        <div class="group-title">Timing Offset</div>
+                        <div class="field">
+                            <div class="field-head"><span>English Offset</span><span id="en-offset-val" class="field-val">0.0s</span></div>
+                            <div class="sync-bar">
+                                <button class="btn btn-sm" data-offset="en" data-delta="-0.5">-0.5</button>
+                                <button class="btn btn-sm" data-offset="en" data-delta="-0.1">-0.1</button>
+                                <button class="btn btn-sm" data-offset="en" data-reset="1">0</button>
+                                <button class="btn btn-sm" data-offset="en" data-delta="0.1">+0.1</button>
+                                <button class="btn btn-sm" data-offset="en" data-delta="0.5">+0.5</button>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <div class="field-head"><span>Burmese Offset</span><span id="my-offset-val" class="field-val">0.0s</span></div>
+                            <div class="sync-bar">
+                                <button class="btn btn-sm" data-offset="my" data-delta="-0.5">-0.5</button>
+                                <button class="btn btn-sm" data-offset="my" data-delta="-0.1">-0.1</button>
+                                <button class="btn btn-sm" data-offset="my" data-reset="1">0</button>
+                                <button class="btn btn-sm" data-offset="my" data-delta="0.1">+0.1</button>
+                                <button class="btn btn-sm" data-offset="my" data-delta="0.5">+0.5</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="toggle-line">
+                        <span>Pause video when tapping English word</span>
+                        <label class="switch"><input id="pause-word-toggle" type="checkbox" checked><span class="switch-track"></span></label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SHEET: SCREEN SIZE / RATIO (VLC) ==================== -->
+    <div id="screen-sheet" class="sheet-backdrop">
+        <div class="sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-head"><h2>Screen Size &amp; Ratio</h2><button class="icon-btn" style="width:34px;height:34px;" data-close="screen-sheet">✕</button></div>
+            <div class="sheet-body">
+                <div class="group">
+                    <div class="group-title">Fit Mode</div>
+                    <div class="segmented" id="fit-seg">
+                        <button class="seg-btn active" data-fit="contain">Fit</button>
+                        <button class="seg-btn" data-fit="cover">Fill</button>
+                        <button class="seg-btn" data-fit="fill">Stretch</button>
+                    </div>
+                </div>
+                <div class="group">
+                    <div class="group-title">Aspect Ratio</div>
+                    <div class="grid-3" id="aspect-grid">
+                        <button class="chip-btn active" data-aspect="auto">Default</button>
+                        <button class="chip-btn" data-aspect="16:9">16:9</button>
+                        <button class="chip-btn" data-aspect="4:3">4:3</button>
+                        <button class="chip-btn" data-aspect="16:10">16:10</button>
+                        <button class="chip-btn" data-aspect="2.21:1">2.21:1</button>
+                        <button class="chip-btn" data-aspect="2.35:1">2.35:1</button>
+                        <button class="chip-btn" data-aspect="2.39:1">2.39:1</button>
+                        <button class="chip-btn" data-aspect="5:4">5:4</button>
+                        <button class="chip-btn" data-aspect="1:1">1:1</button>
+                    </div>
+                </div>
+                <div class="group">
+                    <div class="group-title">Crop</div>
+                    <div class="grid-3" id="crop-grid">
+                        <button class="chip-btn active" data-crop="none">None</button>
+                        <button class="chip-btn" data-crop="16:9">16:9</button>
+                        <button class="chip-btn" data-crop="4:3">4:3</button>
+                        <button class="chip-btn" data-crop="16:10">16:10</button>
+                        <button class="chip-btn" data-crop="2.35:1">2.35:1</button>
+                        <button class="chip-btn" data-crop="2.39:1">2.39:1</button>
+                        <button class="chip-btn" data-crop="1:1">1:1</button>
+                    </div>
+                </div>
+                <div class="group">
+                    <div class="group-title">Zoom &amp; Brightness</div>
+                    <div class="field"><div class="field-head"><span>Zoom</span><span id="zoom-val" class="field-val">100%</span></div><input id="zoom-range" class="slider" type="range" min="50" max="250" step="5" value="100"></div>
+                    <div class="field"><div class="field-head"><span>Vertical Shift</span><span id="pan-y-val" class="field-val">0%</span></div><input id="pan-y-range" class="slider" type="range" min="-25" max="25" value="0"></div>
+                    <div class="field"><div class="field-head"><span>Brightness</span><span id="brightness-val" class="field-val">100%</span></div><input id="brightness-range" class="slider" type="range" min="30" max="150" step="5" value="100"></div>
+                </div>
+                <button id="reset-video-btn" class="btn btn-danger btn-sm">Reset Screen Settings</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SHEET: SPEED / LOOP / AUDIO ==================== -->
+    <div id="more-sheet" class="sheet-backdrop">
+        <div class="sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-head"><h2>Playback &amp; Tools</h2><button class="icon-btn" style="width:34px;height:34px;" data-close="more-sheet">✕</button></div>
+            <div class="sheet-body">
+                <div id="embedded-audio-group" class="group hidden">
+                    <div class="group-title">Audio Track</div>
+                    <div id="embedded-audio-list" style="display:flex; flex-direction:column; gap:7px;"></div>
+                </div>
+                <div class="group">
+                    <div class="group-title">Playback Speed</div>
+                    <div class="grid-4" id="speed-grid">
+                        <button class="chip-btn" data-speed="0.5">0.5×</button>
+                        <button class="chip-btn" data-speed="0.75">0.75×</button>
+                        <button class="chip-btn" data-speed="0.9">0.9×</button>
+                        <button class="chip-btn active" data-speed="1">1×</button>
+                        <button class="chip-btn" data-speed="1.25">1.25×</button>
+                        <button class="chip-btn" data-speed="1.5">1.5×</button>
+                        <button class="chip-btn" data-speed="1.75">1.75×</button>
+                        <button class="chip-btn" data-speed="2">2×</button>
+                    </div>
+                </div>
+                <div class="group">
+                    <div class="group-title">Looping</div>
+                    <div class="grid-2">
+                        <button id="sheet-line-loop-btn" class="chip-btn">Loop Current Line</button>
+                        <button id="sheet-ab-loop-btn" class="chip-btn">A–B Loop</button>
+                    </div>
+                    <div class="grid-3">
+                        <button id="sheet-set-a" class="btn btn-sm">Set A</button>
+                        <button id="sheet-set-b" class="btn btn-sm">Set B</button>
+                        <button id="sheet-clear-ab" class="btn btn-sm">Clear A–B</button>
+                    </div>
+                </div>
+                <div class="group">
+                    <div class="group-title">Volume Boost (0–200%)</div>
+                    <div class="field"><div class="field-head"><span>Gain</span><span id="vol-val" class="field-val">100%</span></div><input id="vol-range" class="slider" type="range" min="0" max="2" step="0.05" value="1"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SHEET: STUDY (TRANSCRIPT & VOCAB) ==================== -->
+    <div id="study-sheet" class="sheet-backdrop">
+        <div class="sheet" style="height:76dvh;">
+            <div class="sheet-handle"></div>
+            <div class="sheet-head"><h2>Study</h2><button class="icon-btn" style="width:34px;height:34px;" data-close="study-sheet">✕</button></div>
+            <div class="sheet-tabs">
+                <div class="segmented">
+                    <button class="seg-btn active" data-study-tab="transcript">Transcript</button>
+                    <button class="seg-btn" data-study-tab="vocab">Vocabulary <span id="study-vocab-count"></span></button>
+                </div>
+            </div>
+            <div id="study-pane-transcript" class="sheet-body">
+                <div style="display:flex; gap:7px;">
+                    <input id="transcript-search" class="search-input" style="height:34px;" type="search" placeholder="Search lines…">
+                    <button id="auto-scroll-btn" class="btn btn-sm" style="height:34px; color:var(--accent); border-color:rgba(232,132,26,0.45);">Sync</button>
+                </div>
+                <div id="transcript-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+            </div>
+            <div id="study-pane-vocab" class="sheet-body hidden">
+                <div id="player-vocab-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+                <div style="display:flex; gap:8px; margin-top:auto;">
+                    <button id="p-export-csv-btn" class="btn btn-primary btn-sm" style="flex:1; height:36px;">Export PDF</button>
+                    <button id="p-clear-vocab-btn" class="btn btn-danger btn-sm" style="height:36px;">Clear</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== SHEET: VIDEO OPTIONS (RENAME / DELETE / INFO) ==================== -->
+    <div id="video-actions-sheet" class="sheet-backdrop">
+        <div class="sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-head">
+                <h2 id="va-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:85%;">Video</h2>
+                <button class="icon-btn" style="width:34px;height:34px;" data-close="video-actions-sheet">✕</button>
+            </div>
+            <div class="sheet-body" style="gap:4px;">
+                <button id="va-play-btn" class="action-row-btn">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M8 5.5v13L19 12z" fill="currentColor" stroke="none"/></svg>
+                    <span>Play</span>
+                </button>
+                <button id="va-rename-btn" class="action-row-btn">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    <span>Rename</span>
+                </button>
+                <button id="va-info-btn" class="action-row-btn">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8" r="0.6" fill="currentColor" stroke="none"/></svg>
+                    <span>Information</span>
+                </button>
+                <button id="va-delete-btn" class="action-row-btn danger">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                    <span>Delete</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="rename-sheet" class="sheet-backdrop">
+        <div class="sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-head"><h2>Rename Video</h2><button class="icon-btn" style="width:34px;height:34px;" data-close="rename-sheet">✕</button></div>
+            <div class="sheet-body">
+                <input id="rename-input" class="search-input" type="text" placeholder="Enter new name…">
+                <div style="display:flex; gap:8px;">
+                    <button class="btn" style="flex:1;" data-close="rename-sheet">Cancel</button>
+                    <button id="rename-save-btn" class="btn btn-primary" style="flex:1;">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="delete-sheet" class="sheet-backdrop">
+        <div class="sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-head"><h2>Delete Video</h2><button class="icon-btn" style="width:34px;height:34px;" data-close="delete-sheet">✕</button></div>
+            <div class="sheet-body">
+                <p id="delete-desc" style="font-size:13px; color:var(--ink-2); line-height:1.5;">Delete this video from your phone?</p>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn" style="flex:1;" data-close="delete-sheet">Cancel</button>
+                    <button id="delete-confirm-btn" class="btn btn-danger" style="flex:1; background:rgba(224,90,90,0.16);">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="info-sheet" class="sheet-backdrop">
+        <div class="sheet">
+            <div class="sheet-handle"></div>
+            <div class="sheet-head"><h2>Video Information</h2><button class="icon-btn" style="width:34px;height:34px;" data-close="info-sheet">✕</button></div>
+            <div class="sheet-body" id="info-body" style="gap:0;"></div>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const K_SETTINGS = 'elvp_v2_settings';
+            const K_VOCAB = 'elvp_v2_vocab';
+            const K_RESUME = 'elvp_v2_resume';
+            const isAndroid = () => !!(window.AndroidBridge && typeof window.AndroidBridge.getMediaBaseUrl === 'function');
+
+            const DEFAULT_STYLE = {
+                layout: 'stacked-my-en',
+                pauseOnWordClick: true,
+                enFont: "'Poppins', system-ui, sans-serif",
+                enWeight: '500', enSize: 19, enOpacity: 100, enColor: '#ffffff',
+                myFont: "'Padauk', 'Noto Sans Myanmar', sans-serif",
+                myWeight: '500', mySize: 20, myOpacity: 100, myColor: '#f0c419',
+                edgeStyle: 'outline-med', edgeColor: '#000000',
+                bgColor: '#000000', bgOpacity: 0, boxStyle: 'pill',
+                posBottom: 9, posTop: 6, subGap: 5, subWidth: 90,
+                enOffset: 0, myOffset: 0, activePreset: 'classic'
+            };
+            const DEFAULT_SCREEN = { fitMode: 'contain', aspect: 'auto', crop: 'none', zoom: 100, panY: 0, brightness: 100 };
+            const PRESETS = {
+                classic: { enColor: '#ffffff', myColor: '#f0c419', enWeight: '500', myWeight: '500', enSize: 19, mySize: 20, edgeStyle: 'outline-med', edgeColor: '#000000', bgColor: '#000000', bgOpacity: 0, boxStyle: 'pill' },
+                cinema: { enColor: '#ffffff', myColor: '#f2d36b', enWeight: '500', myWeight: '500', enSize: 20, mySize: 21, edgeStyle: 'shadow', edgeColor: '#000000', bgColor: '#000000', bgOpacity: 0, boxStyle: 'pill' },
+                boxed: { enColor: '#ffffff', myColor: '#ffd43b', enWeight: '500', myWeight: '500', enSize: 18, mySize: 19, edgeStyle: 'none', edgeColor: '#000000', bgColor: '#0a0a0d', bgOpacity: 74, boxStyle: 'pill' },
+                solid: { enColor: '#ffffff', myColor: '#f0c419', enWeight: '500', myWeight: '500', enSize: 18, mySize: 19, edgeStyle: 'none', edgeColor: '#000000', bgColor: '#000000', bgOpacity: 94, boxStyle: 'strip' },
+                highcontrast: { enColor: '#ffe033', myColor: '#ffffff', enWeight: '700', myWeight: '700', enSize: 22, mySize: 23, edgeStyle: 'outline-thick', edgeColor: '#000000', bgColor: '#000000', bgOpacity: 0, boxStyle: 'tight' },
+                minimal: { enColor: '#f2f2f5', myColor: '#dfc158', enWeight: '400', myWeight: '400', enSize: 17, mySize: 18, edgeStyle: 'outline-thin', edgeColor: '#000000', bgColor: '#000000', bgOpacity: 0, boxStyle: 'tight' }
+            };
+
+            const SVG_PLAY = '<path d="M7 4.8v14.4L19 12z"/>';
+            const SVG_PAUSE = '<rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/>';
+            const SVG_VOL = '<svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+            const SVG_SUN = '<svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2"/></svg>';
+
+            const $ = (id) => document.getElementById(id);
+            const els = {
+                libraryView: $('library-view'),
+                playerView: $('player-view'),
+                videoList: $('video-list'),
+                folderChips: $('folder-chips'),
+                permState: $('perm-state'),
+                emptyLibState: $('empty-lib-state'),
+                libSearchWrap: $('lib-search-wrap'),
+                libSearchInput: $('lib-search-input'),
+                linkedSubBar: $('linked-sub-bar'),
+                linkedSubLabel: $('linked-sub-label'),
+                libHeading: $('lib-heading'),
+                libPaneVideos: $('lib-pane-videos'),
+                libPaneVocab: $('lib-pane-vocab'),
+                libVocabList: $('lib-vocab-list'),
+                libVocabFooter: $('lib-vocab-footer'),
+                libVocabBadge: $('lib-vocab-badge'),
+
+                videoStage: $('video-stage'),
+                videoCropFrame: $('video-crop-frame'),
+                videoTransformWrap: $('video-transform-wrap'),
+                video: $('video-player'),
+                gestureLayer: $('video-gesture-layer'),
+                pTitle: $('p-title'),
+                topSubBox: $('top-sub-box'),
+                bottomSub1: $('bottom-sub-1'),
+                bottomSub2: $('bottom-sub-2'),
+                peekHintPill: $('peek-hint-pill'),
+                resumeBanner: $('resume-banner'),
+                resumeText: $('resume-text'),
+                wordPopover: $('word-popover'),
+                gestureHud: $('gesture-hud'),
+                hudIconWrap: $('hud-icon-wrap'),
+                hudText: $('hud-text'),
+                hudFill: $('hud-fill'),
+                seekLeft: $('seek-left'),
+                seekRight: $('seek-right'),
+                seekArea: $('seek-area'),
+                seekBuffer: $('seek-buffer'),
+                seekAb: $('seek-ab'),
+                seekFill: $('seek-fill'),
+                seekThumb: $('seek-thumb'),
+                seekBookmarks: $('seek-bookmarks'),
+                curTime: $('cur-time'),
+                durTime: $('dur-time'),
+                playIcon: $('play-icon'),
+                pSubBtn: $('p-sub-btn'),
+                pScreenLabel: $('p-screen-label'),
+                pSpeedLabel: $('p-speed-label'),
+                enMeta: $('en-meta'),
+                myMeta: $('my-meta'),
+                clearEnBtn: $('clear-en-btn'),
+                clearMyBtn: $('clear-my-btn'),
+                previewMy: $('preview-my'),
+                previewEn: $('preview-en'),
+                transcriptList: $('transcript-list'),
+                transcriptSearch: $('transcript-search'),
+                playerVocabList: $('player-vocab-list'),
+                studyVocabCount: $('study-vocab-count'),
+                toast: $('toast'),
+                manualVideoInput: $('manual-video-file'),
+                enSrtInput: $('en-srt-file'),
+                mySrtInput: $('my-srt-file')
+            };
+
+            let state = {
+                inPlayer: false,
+                orientation: 'auto', // 'auto' | 'landscape' | 'portrait'
+                useVlc: !!(window.AndroidBridge && typeof window.AndroidBridge.hasLibVlc === 'function' && window.AndroidBridge.hasLibVlc()),
+                vlcTime: 0,
+                vlcDur: 0,
+                vlcPlaying: false,
+                vlcTracks: { audio: [], subtitles: [], activeAudio: -1, activeSpu: -1 },
+                locked: false,
+                actionVideo: null,
+                mediaBaseUrl: '',
+                videos: [],
+                activeFolder: 'All',
+                style: { ...DEFAULT_STYLE },
+                screen: { ...DEFAULT_SCREEN },
+                volume: 1.0,
+                speed: 1.0,
+                autoScroll: true,
+                englishSubs: [],
+                burmeseSubs: [],
+                pairedTranscript: [],
+                vocab: [],
+                videoUrl: null,
+                videoBlobOwned: false,
+                currentMediaId: null,
+                mkvTracks: { audio: [], subtitles: [] },
+                activeAudioTrack: 0,
+                videoKey: null,
+                videoName: '',
+                lastEnRaw: null,
+                lastEnInteractive: '',
+                lastMyRaw: null,
+                activeEnPlain: '',
+                activeMyPlain: '',
+                activeCueIdx: -1,
+                lineLoop: false,
+                lineLoopBounds: null,
+                abA: null,
+                abB: null,
+                peekUntil: 0,
+                pendingResume: null,
+                popCtx: null
+            };
+
+            const pCurTime = () => state.useVlc ? state.vlcTime : (els.video.currentTime || 0);
+            const pDur = () => state.useVlc ? state.vlcDur : (els.video.duration || 0);
+            const pIsPaused = () => state.useVlc ? !state.vlcPlaying : els.video.paused;
+            const pSeekSec = (sec) => {
+                const target = Math.max(0, sec);
+                if (state.useVlc) {
+                    state.vlcTime = target;
+                    window.AndroidBridge?.vlcSeekMs?.(Math.round(target * 1000));
+                } else {
+                    els.video.currentTime = target;
+                }
+            };
+            const pPlay = () => {
+                if (state.useVlc) window.AndroidBridge?.vlcPlay?.();
+                else { ensureAudio(); els.video.play().catch(() => toast('Tap play to start')); }
+            };
+            const pPause = () => {
+                if (state.useVlc) window.AndroidBridge?.vlcPause?.();
+                else els.video.pause();
+            };
+
+            const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+            const fmtTime = (sec) => {
+                if (!Number.isFinite(sec) || sec < 0) sec = 0;
+                const t = Math.floor(sec), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+                return h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+            };
+            const fmtSize = (b) => {
+                if (!b || b <= 0) return '';
+                if (b >= 1073741824) return `${(b / 1073741824).toFixed(1)} GB`;
+                if (b >= 1048576) return `${Math.round(b / 1048576)} MB`;
+                return `${Math.round(b / 1024)} KB`;
+            };
+            const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+            const hexRgba = (hex, a) => {
+                const h = (hex || '#000000').replace('#', '');
+                const f = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+                const n = parseInt(f, 16);
+                return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+            };
+            const parseRatio = (str) => {
+                if (!str || str === 'auto' || str === 'none') return null;
+                const [w, h] = str.split(':').map(Number);
+                return w > 0 && h > 0 ? w / h : null;
+            };
+            let toastT = null;
+            const toast = (msg, ms = 2000) => {
+                els.toast.textContent = msg;
+                els.toast.classList.add('show');
+                clearTimeout(toastT);
+                toastT = setTimeout(() => els.toast.classList.remove('show'), ms);
+            };
+
+            // ========== Persistence ==========
+            function loadPersisted() {
+                try {
+                    const s = JSON.parse(localStorage.getItem(K_SETTINGS) || 'null');
+                    if (s) {
+                        if (s.style) state.style = { ...DEFAULT_STYLE, ...s.style };
+                        if (s.screen) state.screen = { ...DEFAULT_SCREEN, ...s.screen };
+                        if (typeof s.volume === 'number') state.volume = clamp(s.volume, 0, 2);
+                        if (typeof s.speed === 'number') state.speed = clamp(s.speed, 0.25, 4);
+                        if (typeof s.autoScroll === 'boolean') state.autoScroll = s.autoScroll;
+                    }
+                } catch (_) {}
+                try {
+                    const v = JSON.parse(localStorage.getItem(K_VOCAB) || '[]');
+                    if (Array.isArray(v)) state.vocab = v;
+                } catch (_) {}
+            }
+            let saveT = null;
+            const saveSettings = () => {
+                clearTimeout(saveT);
+                saveT = setTimeout(() => {
+                    try { localStorage.setItem(K_SETTINGS, JSON.stringify({ style: state.style, screen: state.screen, volume: state.volume, speed: state.speed, autoScroll: state.autoScroll })); } catch (_) {}
+                }, 140);
+            };
+            const saveVocab = () => {
+                try { localStorage.setItem(K_VOCAB, JSON.stringify(state.vocab)); } catch (_) {}
+                renderVocabLists();
+                renderBookmarks();
+            };
+            const getResumeMap = () => { try { return JSON.parse(localStorage.getItem(K_RESUME) || '{}'); } catch (_) { return {}; } };
+            const saveResume = () => {
+                const dur = pDur(), cur = pCurTime();
+                if (!state.videoKey || !dur || cur < 3) return;
+                const map = getResumeMap();
+                if (cur >= dur - 10) delete map[state.videoKey];
+                else map[state.videoKey] = { t: cur, dur, updated: Date.now() };
+                try { localStorage.setItem(K_RESUME, JSON.stringify(map)); } catch (_) {}
+            };
+
+            // ========== Audio Boost (200% + Limiter) ==========
+            let audioCtx = null, gainNode = null, audioReady = false;
+            function ensureAudio() {
+                if (state.useVlc) return;
+                if (audioReady) { audioCtx?.state === 'suspended' && audioCtx.resume().catch(() => {}); return; }
+                try {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AC();
+                    const src = audioCtx.createMediaElementSource(els.video);
+                    gainNode = audioCtx.createGain();
+                    const comp = audioCtx.createDynamicsCompressor();
+                    comp.threshold.value = -10; comp.knee.value = 18; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.15;
+                    src.connect(gainNode); gainNode.connect(comp); comp.connect(audioCtx.destination);
+                    els.video.volume = 1;
+                    audioReady = true;
+                    audioCtx.state === 'suspended' && audioCtx.resume().catch(() => {});
+                    applyVolume();
+                } catch (_) { audioReady = false; }
+            }
+            function applyVolume() {
+                if (state.useVlc) {
+                    window.AndroidBridge?.vlcSetVolume?.(Math.round(clamp(state.volume, 0, 2) * 100));
+                } else if (audioReady && gainNode) {
+                    gainNode.gain.setTargetAtTime(state.volume, audioCtx.currentTime, 0.015);
+                } else {
+                    els.video.volume = clamp(state.volume, 0, 1);
+                }
+                $('vol-range').value = String(state.volume);
+                $('vol-val').textContent = `${Math.round(state.volume * 100)}%`;
+            }
+            let hudT = null;
+            function showHud(icon, text, pct) {
+                els.hudIconWrap.innerHTML = icon;
+                els.hudText.textContent = text;
+                els.hudFill.style.width = `${clamp(pct, 0, 100)}%`;
+                els.gestureHud.classList.add('show');
+                clearTimeout(hudT);
+                hudT = setTimeout(() => els.gestureHud.classList.remove('show'), 800);
+            }
+
+            // ========== SRT / VTT Parser & Sanitizer ==========
+            function sanitizeHtml(raw) {
+                const cleaned = String(raw).replace(/\{\\[^}]*\}/g, '');
+                const tmp = document.createElement('div');
+                tmp.innerHTML = cleaned;
+                const ok = new Set(['I','B','U','EM','STRONG','BR']);
+                const walk = (n) => {
+                    let out = '';
+                    n.childNodes.forEach(c => {
+                        if (c.nodeType === 3) out += esc(c.textContent);
+                        else if (c.nodeType === 1) {
+                            const tag = c.tagName.toUpperCase();
+                            if (tag === 'BR') out += '<br>';
+                            else if (ok.has(tag)) {
+                                const t = tag === 'EM' ? 'i' : tag === 'STRONG' ? 'b' : tag.toLowerCase();
+                                out += `<${t}>${walk(c)}</${t}>`;
+                            } else if (tag !== 'SCRIPT' && tag !== 'STYLE') out += walk(c);
+                        }
+                    });
+                    return out;
+                };
+                return walk(tmp).trim();
+            }
+            function stripTags(h) { const d = document.createElement('div'); d.innerHTML = String(h).replace(/<br\s*\/?>/gi, ' '); return (d.textContent || '').replace(/\s+/g,' ').trim(); }
+            function toSec(tok) {
+                const p = tok.trim().replace(',', '.').split(':').map(Number);
+                if (p.some(Number.isNaN)) return NaN;
+                return p.length === 3 ? p[0]*3600 + p[1]*60 + p[2] : p.length === 2 ? p[0]*60 + p[1] : NaN;
+            }
+            function parseSubtitles(content) {
+                if (!content) return [];
+                const norm = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+                const re = /((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{1,3})\s*-->\s*((?:\d{1,2}:)?\d{2}:\d{2}[.,]\d{1,3})/;
+                const cues = [];
+                for (const blk of norm.split(/\n{2,}/)) {
+                    const ls = blk.split('\n').filter(l => l.trim());
+                    if (!ls.length || /^(WEBVTT|NOTE|STYLE|REGION)\b/i.test(ls[0])) continue;
+                    const idx = ls.findIndex(l => re.test(l));
+                    if (idx < 0) continue;
+                    const m = ls[idx].match(re);
+                    const start = toSec(m[1]), end = toSec(m[2]);
+                    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) continue;
+                    const html = sanitizeHtml(ls.slice(idx + 1).join('<br>'));
+                    if (html) cues.push({ start, end, html, plain: stripTags(html) });
+                }
+                return cues.sort((a, b) => a.start - b.start || a.end - b.end);
+            }
+            function wrapWords(safeHtml) {
+                const src = document.createElement('div'); src.innerHTML = safeHtml;
+                const walk = (n) => {
+                    if (n.nodeType === 3) {
+                        const f = document.createDocumentFragment();
+                        n.textContent.split(/([A-Za-z0-9'’-]+)/).forEach(tok => {
+                            if (!tok) return;
+                            if (/^[A-Za-z][A-Za-z0-9'’-]*$/.test(tok)) {
+                                const sp = document.createElement('span'); sp.className = 'en-word';
+                                sp.dataset.word = tok.replace(/^['’-]+|['’-]+$/g, ''); sp.textContent = tok; f.appendChild(sp);
+                            } else f.appendChild(document.createTextNode(tok));
+                        });
+                        return f;
+                    }
+                    if (n.nodeType === 1) { const el = document.createElement(n.tagName); n.childNodes.forEach(c => el.appendChild(walk(c))); return el; }
+                    return document.createTextNode('');
+                };
+                const out = document.createElement('div'); src.childNodes.forEach(c => out.appendChild(walk(c)));
+                return out.innerHTML;
+            }
+            const getActive = (list, t, off) => {
+                const target = t - off, res = [];
+                for (let i = 0; i < list.length; i++) {
+                    if (list[i].start > target) break;
+                    if (target >= list[i].start && target <= list[i].end) res.push(list[i]);
+                }
+                return res;
+            };
+            const getTimeline = () => state.englishSubs.length ? { list: state.englishSubs, offset: state.style.enOffset } : state.burmeseSubs.length ? { list: state.burmeseSubs, offset: state.style.myOffset } : { list: [], offset: 0 };
+
+            // ========== Library Rendering (VLC Row List) ==========
+            function updateSubFolderBar() {
+                if (!isAndroid()) { els.linkedSubBar.classList.remove('visible'); return; }
+                const label = window.AndroidBridge.getLinkedFolderName();
+                if (label) {
+                    els.linkedSubLabel.textContent = `Subtitle folder: ${label}`;
+                    els.linkedSubBar.classList.add('visible');
+                } else {
+                    els.linkedSubBar.classList.remove('visible');
+                }
+            }
+
+            function renderLibrary() {
+                const q = els.libSearchInput.value.trim().toLowerCase();
+                const folders = ['All', ...Array.from(new Set(state.videos.map(v => v.folder).filter(Boolean))).sort()];
+                if (folders.length > 2) {
+                    els.folderChips.classList.remove('hidden');
+                    els.folderChips.innerHTML = '';
+                    folders.forEach(f => {
+                        const b = document.createElement('button');
+                        b.className = `f-chip${f === state.activeFolder ? ' active' : ''}`;
+                        b.textContent = f;
+                        b.addEventListener('click', () => { state.activeFolder = f; renderLibrary(); });
+                        els.folderChips.appendChild(b);
+                    });
+                } else {
+                    els.folderChips.classList.add('hidden');
+                }
+
+                const list = state.videos.filter(v => {
+                    if (state.activeFolder !== 'All' && v.folder !== state.activeFolder) return false;
+                    if (q && !`${v.title} ${v.name} ${v.folder}`.toLowerCase().includes(q)) return false;
+                    return true;
+                });
+
+                if (!state.videos.length) {
+                    els.videoList.innerHTML = '';
+                    if (!els.permState.classList.contains('hidden')) els.emptyLibState.classList.add('hidden');
+                    else els.emptyLibState.classList.remove('hidden');
+                    return;
+                }
+                els.emptyLibState.classList.add('hidden');
+
+                const resumeMap = getResumeMap();
+                const frag = document.createDocumentFragment();
+                list.forEach(v => {
+                    const row = document.createElement('div');
+                    row.className = 'video-row';
+
+                    const thumb = document.createElement('div');
+                    thumb.className = 'v-thumb';
+                    thumb.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" opacity="0.35"><path d="M8 5.5v13L19 12z"/></svg>';
+                    if (state.mediaBaseUrl && v.id) {
+                        const img = document.createElement('img');
+                        img.loading = 'lazy';
+                        img.src = `${state.mediaBaseUrl}/thumb/${v.id}`;
+                        img.onerror = () => img.remove();
+                        thumb.appendChild(img);
+                    }
+                    if (v.durationMs > 0) {
+                        const dur = document.createElement('span');
+                        dur.className = 'v-dur';
+                        dur.textContent = fmtTime(v.durationMs / 1000);
+                        thumb.appendChild(dur);
+                    }
+                    const key = `${v.name}::${v.size}`;
+                    const rv = resumeMap[key];
+                    if (rv && rv.t > 5 && rv.dur > 0) {
+                        const pbg = document.createElement('div'); pbg.className = 'v-prog-bg';
+                        const pf = document.createElement('div'); pf.className = 'v-prog-fill';
+                        pf.style.width = `${clamp((rv.t / rv.dur) * 100, 2, 100)}%`;
+                        pbg.appendChild(pf); thumb.appendChild(pbg);
+                    }
+
+                    const info = document.createElement('div');
+                    info.className = 'v-info';
+                    const title = document.createElement('div');
+                    title.className = 'v-title';
+                    title.textContent = v.title || v.name;
+
+                    const meta = document.createElement('div');
+                    meta.className = 'v-meta';
+                    const parts = [v.folder];
+                    if (v.height >= 2160) parts.push('4K');
+                    else if (v.height >= 1080) parts.push('1080p');
+                    else if (v.height >= 720) parts.push('720p');
+                    else if (v.height > 0) parts.push(`${v.height}p`);
+                    const sz = fmtSize(v.size);
+                    if (sz) parts.push(sz);
+                    const metaText = document.createElement('span');
+                    metaText.textContent = parts.filter(Boolean).join(' · ');
+                    metaText.style.overflow = 'hidden'; metaText.style.textOverflow = 'ellipsis';
+                    meta.appendChild(metaText);
+                    if (v.enSubUri || v.mySubUri) {
+                        const cc = document.createElement('span');
+                        cc.className = 'cc-tag';
+                        cc.textContent = v.enSubUri && v.mySubUri ? 'EN/MY' : v.mySubUri ? 'MY' : 'EN';
+                        meta.appendChild(cc);
+                    }
+
+                    info.append(title, meta);
+                    const moreBtn = document.createElement('button');
+                    moreBtn.className = 'v-more-btn';
+                    moreBtn.title = 'Options';
+                    moreBtn.innerHTML = '<svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg>';
+                    moreBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openVideoActions(v);
+                    });
+                    row.append(thumb, info, moreBtn);
+                    row.addEventListener('click', () => openLibraryVideo(v));
+                    frag.appendChild(row);
+                });
+                els.videoList.innerHTML = '';
+                els.videoList.appendChild(frag);
+            }
+
+            function openVideoActions(v) {
+                state.actionVideo = v;
+                $('va-title').textContent = v.title || v.name || 'Video';
+                $('video-actions-sheet').classList.add('open');
+            }
+
+            // ========== Screen Lock (blocks every accidental touch) ==========
+            let unlockHintT = null;
+            function showUnlockHint() {
+                const ub = $('unlock-btn');
+                ub.classList.add('show');
+                clearTimeout(unlockHintT);
+                unlockHintT = setTimeout(() => ub.classList.remove('show'), 2800);
+            }
+            function setLocked(locked) {
+                state.locked = !!locked;
+                els.playerView.classList.toggle('locked', state.locked);
+                $('lock-shield').classList.toggle('hidden', !state.locked);
+                if (state.locked) {
+                    closeAllSheets();
+                    closeWordPop();
+                    els.playerView.classList.remove('controls-visible');
+                    clearTimeout(hideT);
+                    showUnlockHint();
+                    toast('Screen locked', 1200);
+                } else {
+                    clearTimeout(unlockHintT);
+                    $('unlock-btn').classList.remove('show');
+                    pokeControls(2800);
+                    toast('Screen unlocked', 1200);
+                }
+            }
+
+            // ========== Switch Between Library & True Full-Screen Player ==========
+            function enterPlayer(name, key, srcUrl, isBlob = false, vlcMediaId = null) {
+                if (state.videoUrl && state.videoBlobOwned) URL.revokeObjectURL(state.videoUrl);
+                state.videoUrl = srcUrl;
+                state.videoBlobOwned = isBlob;
+                state.videoName = name;
+                state.videoKey = key;
+                state.inPlayer = true;
+                state.locked = false;
+                els.playerView.classList.remove('locked');
+                $('lock-shield').classList.add('hidden');
+                $('unlock-btn').classList.remove('show');
+                state.vlcTime = 0;
+                state.vlcDur = 0;
+                state.vlcPlaying = false;
+                state.vlcTracks = { audio: [], subtitles: [], activeAudio: -1, activeSpu: -1 };
+                state.lineLoop = false; state.lineLoopBounds = null;
+                state.abA = null; state.abB = null;
+                state.englishSubs = []; state.burmeseSubs = [];
+                updateSubFileLabels();
+                renderEmbeddedTracks();
+
+                els.pTitle.textContent = name;
+                els.libraryView.classList.add('hidden');
+                els.playerView.classList.remove('hidden');
+                els.playerView.classList.add('controls-visible');
+
+                const saved = getResumeMap()[key];
+                const startMs = (saved && saved.t > 5) ? 0 : 0; // Let user confirm Resume banner
+                if (saved && saved.t > 5) {
+                    state.pendingResume = saved.t;
+                    els.resumeText.textContent = `Resume from ${fmtTime(saved.t)}?`;
+                    els.resumeBanner.classList.add('visible');
+                } else {
+                    state.pendingResume = null;
+                    els.resumeBanner.classList.remove('visible');
+                }
+
+                if (state.useVlc) {
+                    document.documentElement.classList.add('vlc-playing');
+                    document.body.classList.add('vlc-playing');
+                    window.AndroidBridge?.setPlayerMode?.(true);
+                    if (vlcMediaId !== null && vlcMediaId > 0) {
+                        window.AndroidBridge?.openVlcLibraryVideo?.(vlcMediaId, startMs);
+                    }
+                    applyVolume();
+                    window.AndroidBridge?.vlcSetRate?.(state.speed);
+                    setTimeout(applyScreen, 120);
+                } else {
+                    document.documentElement.classList.remove('vlc-playing');
+                    document.body.classList.remove('vlc-playing');
+                    els.video.src = srcUrl;
+                    els.video.playbackRate = state.speed;
+                    window.AndroidBridge?.setPlayerMode?.(true);
+                    setTimeout(applyScreen, 100);
+                    ensureAudio();
+                    els.video.play().catch(() => toast('Tap play to start'));
+                }
+                pokeControls(2600);
+            }
+
+            function exitPlayer() {
+                saveResume();
+                if (state.useVlc) {
+                    document.documentElement.classList.remove('vlc-playing');
+                    document.body.classList.remove('vlc-playing');
+                } else {
+                    els.video.pause();
+                }
+                window.AndroidBridge?.setKeepScreenOn?.(false);
+                window.AndroidBridge?.setOrientation?.('portrait');
+                window.AndroidBridge?.setPlayerMode?.(false);
+                state.inPlayer = false;
+                state.vlcPlaying = false;
+                state.locked = false;
+                els.playerView.classList.remove('locked');
+                $('lock-shield').classList.add('hidden');
+                $('unlock-btn').classList.remove('show');
+                state.orientation = 'auto';
+                closeAllSheets();
+                closeWordPop();
+                els.playerView.classList.add('hidden');
+                els.libraryView.classList.remove('hidden');
+                renderLibrary();
+                setTimeout(() => window.AndroidBridge?.setOrientation?.('sensor'), 200);
+            }
+
+            function openLibraryVideo(v) {
+                if (!v || !v.id) return;
+                const key = `${v.name}::${v.size}`;
+                state.currentMediaId = v.id;
+                state.mkvTracks = { audio: [], subtitles: [] };
+                state.activeAudioTrack = 0;
+                const fallbackUrl = state.mediaBaseUrl ? `${state.mediaBaseUrl}/video/${v.id}` : '';
+                enterPlayer(v.title || v.name, key, fallbackUrl, false, state.useVlc ? v.id : null);
+
+                // Inspect embedded MKV text subtitle tracks so EN/MY DualSub extraction still works
+                window.AndroidBridge?.inspectMkvTracks?.(v.id);
+
+                // Auto-load matched subtitles from linked folder
+                if (v.enSubUri && window.AndroidBridge?.readSubtitleText) {
+                    const txt = window.AndroidBridge.readSubtitleText(v.enSubUri);
+                    if (txt) {
+                        state.englishSubs = parseSubtitles(txt);
+                        updateSubFileLabels(v.enSubName, null);
+                        buildTranscript(); renderSubtitles();
+                    }
+                }
+                if (v.mySubUri && window.AndroidBridge?.readSubtitleText) {
+                    const txt = window.AndroidBridge.readSubtitleText(v.mySubUri);
+                    if (txt) {
+                        state.burmeseSubs = parseSubtitles(txt);
+                        updateSubFileLabels(null, v.mySubName);
+                        buildTranscript(); renderSubtitles();
+                    }
+                }
+            }
+
+            function renderEmbeddedTracks() {
+                // 1) Original Subtitle Tracks rendered natively by LibVLC (ALL formats: PGS, VobSub, ASS, SRT, VTT...)
+                const vlcSubGroup = $('vlc-subs-group');
+                const vlcSubList = $('vlc-subs-list');
+                const vlcSubs = (state.useVlc && state.vlcTracks.subtitles) ? state.vlcTracks.subtitles : [];
+                if (!vlcSubs.length) {
+                    vlcSubGroup.classList.add('hidden');
+                    vlcSubList.innerHTML = '';
+                } else {
+                    vlcSubGroup.classList.remove('hidden');
+                    vlcSubList.innerHTML = '';
+                    vlcSubs.forEach(t => {
+                        const btn = document.createElement('button');
+                        const active = t.id === state.vlcTracks.activeSpu;
+                        btn.className = `chip-btn${active ? ' active' : ''}`;
+                        btn.style.height = 'auto';
+                        btn.style.padding = '8px 10px';
+                        btn.style.textAlign = 'left';
+                        btn.style.whiteSpace = 'normal';
+                        btn.textContent = t.id === -1 ? 'Off (Hide original subtitles)' : t.name;
+                        btn.addEventListener('click', () => {
+                            state.vlcTracks.activeSpu = t.id;
+                            window.AndroidBridge?.vlcSetSpuTrack?.(t.id);
+                            renderEmbeddedTracks();
+                            toast(t.id === -1 ? 'Original subtitles off' : `Subtitle: ${t.name}`, 1400);
+                        });
+                        vlcSubList.appendChild(btn);
+                    });
+                }
+
+                // 2) Optional DualSub EN/MY extraction for embedded text tracks (clickable words, custom fonts, transcript)
+                const subGroup = $('embedded-subs-group');
+                const subList = $('embedded-subs-list');
+                const subs = (state.mkvTracks.subtitles || []).filter(t => t.supported);
+                if (!subs.length) {
+                    subGroup.classList.add('hidden');
+                    subList.innerHTML = '';
+                } else {
+                    subGroup.classList.remove('hidden');
+                    subList.innerHTML = '';
+                    subs.forEach(t => {
+                        const row = document.createElement('div');
+                        row.className = 'media-row';
+                        const meta = document.createElement('div');
+                        meta.className = 'media-meta';
+                        const label = [t.lang, t.name].filter(Boolean).join(' · ') || `Track ${t.trackNumber}`;
+                        const lbl = document.createElement('div');
+                        lbl.className = 'media-label';
+                        lbl.textContent = label;
+                        const sub = document.createElement('div');
+                        sub.className = 'media-file';
+                        sub.textContent = `${t.codec || 'Text'} · Load into DualSub overlay`;
+                        meta.append(lbl, sub);
+                        row.appendChild(meta);
+                        if (state.currentMediaId) {
+                            const enBtn = document.createElement('button');
+                            enBtn.className = 'btn btn-sm';
+                            enBtn.textContent = 'EN';
+                            enBtn.addEventListener('click', () => {
+                                toast('Loading embedded subtitle…', 1400);
+                                window.AndroidBridge?.extractMkvSubtitle?.(state.currentMediaId, t.trackNumber, 'en', label);
+                            });
+                            const myBtn = document.createElement('button');
+                            myBtn.className = 'btn btn-sm';
+                            myBtn.textContent = 'MY';
+                            myBtn.addEventListener('click', () => {
+                                toast('Loading embedded subtitle…', 1400);
+                                window.AndroidBridge?.extractMkvSubtitle?.(state.currentMediaId, t.trackNumber, 'my', label);
+                            });
+                            row.append(enBtn, myBtn);
+                        }
+                        subList.appendChild(row);
+                    });
+                }
+
+                // 3) Original Audio Tracks (ALL codecs & languages via LibVLC, or MKV fallback)
+                const audGroup = $('embedded-audio-group');
+                const audList = $('embedded-audio-list');
+                const vlcAuds = (state.useVlc && state.vlcTracks.audio) ? state.vlcTracks.audio : [];
+                if (vlcAuds.length) {
+                    audGroup.classList.remove('hidden');
+                    audList.innerHTML = '';
+                    vlcAuds.forEach(t => {
+                        const active = t.id === state.vlcTracks.activeAudio;
+                        const btn = document.createElement('button');
+                        btn.className = `chip-btn${active ? ' active' : ''}`;
+                        btn.style.height = 'auto';
+                        btn.style.padding = '8px 10px';
+                        btn.style.textAlign = 'left';
+                        btn.style.whiteSpace = 'normal';
+                        btn.textContent = t.id === -1 ? 'Disable Audio' : t.name;
+                        btn.addEventListener('click', () => {
+                            state.vlcTracks.activeAudio = t.id;
+                            window.AndroidBridge?.vlcSetAudioTrack?.(t.id);
+                            renderEmbeddedTracks();
+                            toast(t.id === -1 ? 'Audio disabled' : `Audio: ${t.name}`, 1400);
+                        });
+                        audList.appendChild(btn);
+                    });
+                } else {
+                    const auds = state.mkvTracks.audio || [];
+                    if (!auds.length) {
+                        audGroup.classList.add('hidden');
+                        audList.innerHTML = '';
+                    } else {
+                        audGroup.classList.remove('hidden');
+                        audList.innerHTML = '';
+                        auds.forEach((t, idx) => {
+                            const active = state.activeAudioTrack ? (t.trackNumber === state.activeAudioTrack) : (idx === 0);
+                            const btn = document.createElement('button');
+                            btn.className = `chip-btn${active ? ' active' : ''}`;
+                            btn.style.height = 'auto';
+                            btn.style.padding = '8px 10px';
+                            btn.style.textAlign = 'left';
+                            btn.style.whiteSpace = 'normal';
+                            const chStr = t.channels ? ` · ${t.channels}ch` : '';
+                            const title = [t.lang, t.name].filter(Boolean).join(' · ') || `Audio Track ${t.trackNumber}`;
+                            btn.textContent = `${title} (${t.codec || 'Audio'}${chStr})`;
+                            btn.addEventListener('click', () => switchAudioTrack(t.trackNumber, title));
+                            audList.appendChild(btn);
+                        });
+                    }
+                }
+            }
+
+            function switchAudioTrack(trackNumber, label) {
+                if (!state.currentMediaId || !state.mediaBaseUrl) return;
+                if (state.activeAudioTrack === trackNumber) return;
+                const savedTime = pCurTime();
+                const wasPlaying = !pIsPaused();
+                state.activeAudioTrack = trackNumber;
+                renderEmbeddedTracks();
+                const onReady = () => {
+                    els.video.removeEventListener('loadedmetadata', onReady);
+                    if (savedTime > 0 && savedTime < (els.video.duration || Infinity)) els.video.currentTime = savedTime;
+                    els.video.playbackRate = state.speed;
+                    if (wasPlaying) els.video.play().catch(() => {});
+                };
+                els.video.addEventListener('loadedmetadata', onReady);
+                els.video.src = `${state.mediaBaseUrl}/video/${state.currentMediaId}?audioTrack=${trackNumber}`;
+                toast(`Audio: ${label}`, 1600);
+            }
+
+            function updateSubFileLabels(enName, myName) {
+                if (enName !== undefined && enName !== null) els.enMeta.dataset.fn = enName;
+                if (myName !== undefined && myName !== null) els.myMeta.dataset.fn = myName;
+                const enN = state.englishSubs.length, myN = state.burmeseSubs.length;
+                els.enMeta.textContent = enN ? `${enN} lines${els.enMeta.dataset.fn ? ' · ' + els.enMeta.dataset.fn : ''}` : 'Not loaded';
+                els.enMeta.classList.toggle('ok', enN > 0);
+                els.clearEnBtn.classList.toggle('hidden', enN === 0);
+                els.myMeta.textContent = myN ? `${myN} lines${els.myMeta.dataset.fn ? ' · ' + els.myMeta.dataset.fn : ''}` : 'Not loaded';
+                els.myMeta.classList.toggle('ok', myN > 0);
+                els.clearMyBtn.classList.toggle('hidden', myN === 0);
+            }
+
+            // ========== Android & LibVLC Callbacks ==========
+            let lastVlcResumeSec = -1;
+            window.__onVlcState = function (jsonStr) {
+                if (!state.useVlc || !state.inPlayer) return;
+                try {
+                    const s = JSON.parse(jsonStr || '{}');
+                    const wasPlaying = state.vlcPlaying;
+                    state.vlcTime = Math.max(0, (s.timeMs || 0) / 1000);
+                    state.vlcDur = Math.max(0, (s.lengthMs || 0) / 1000);
+                    state.vlcPlaying = !!s.playing;
+
+                    if (state.vlcPlaying !== wasPlaying) {
+                        els.playerView.classList.toggle('paused', !state.vlcPlaying);
+                        els.playIcon.innerHTML = state.vlcPlaying ? SVG_PAUSE : SVG_PLAY;
+                        if (state.vlcPlaying && !state.locked) pokeControls(2400);
+                        else if (!state.vlcPlaying && !state.locked) els.playerView.classList.add('controls-visible');
+                        if (!state.vlcPlaying) saveResume();
+                    }
+                    if (s.ended) {
+                        state.vlcPlaying = false;
+                        els.playerView.classList.add('paused');
+                        els.playIcon.innerHTML = SVG_PLAY;
+                        saveResume();
+                    }
+                    if (s.error) toast('Unable to play this video', 3000);
+
+                    // Enforce Line Loop & A-B Loop during LibVLC playback
+                    if (state.vlcPlaying && state.lineLoop && state.lineLoopBounds && state.vlcTime >= state.lineLoopBounds.end) {
+                        pSeekSec(state.lineLoopBounds.start);
+                    }
+                    if (state.vlcPlaying && state.abA !== null && state.abB !== null && (state.vlcTime >= state.abB || state.vlcTime < state.abA - 0.5)) {
+                        pSeekSec(state.abA);
+                    }
+
+                    renderSubtitles();
+                    updateProgress();
+                    renderBookmarks();
+                    const secInt = Math.floor(state.vlcTime);
+                    if (secInt % 5 === 0 && secInt !== lastVlcResumeSec) {
+                        lastVlcResumeSec = secInt;
+                        saveResume();
+                    }
+                } catch (_) {}
+            };
+
+            window.__onVlcTracksChanged = function (jsonStr) {
+                if (!state.useVlc) return;
+                try {
+                    const parsed = JSON.parse(jsonStr || '{}');
+                    state.vlcTracks = {
+                        audio: Array.isArray(parsed.audio) ? parsed.audio : [],
+                        subtitles: Array.isArray(parsed.subtitles) ? parsed.subtitles : [],
+                        activeAudio: typeof parsed.activeAudio === 'number' ? parsed.activeAudio : -1,
+                        activeSpu: typeof parsed.activeSpu === 'number' ? parsed.activeSpu : -1
+                    };
+                    renderEmbeddedTracks();
+                } catch (_) {}
+            };
+
+            window.__onManualVlcOpen = function (title, key) {
+                state.currentMediaId = null;
+                state.mkvTracks = { audio: [], subtitles: [] };
+                enterPlayer(title || 'Video', key || title, '', false, null);
+            };
+
+            window.__onVideoRenamed = function (mediaId, newDisplayName) {
+                const v = state.videos.find(x => x.id === mediaId);
+                if (!v) return;
+                const oldKey = `${v.name}::${v.size}`;
+                const newKey = `${newDisplayName}::${v.size}`;
+                const rmap = getResumeMap();
+                if (rmap[oldKey]) {
+                    rmap[newKey] = rmap[oldKey];
+                    delete rmap[oldKey];
+                    try { localStorage.setItem(K_RESUME, JSON.stringify(rmap)); } catch (_) {}
+                }
+            };
+
+            window.__onMkvTracksLoaded = function (mediaId, jsonStr) {
+                if (mediaId !== state.currentMediaId) return;
+                try {
+                    const parsed = JSON.parse(jsonStr || '{"audio":[],"subtitles":[]}');
+                    state.mkvTracks = {
+                        audio: Array.isArray(parsed.audio) ? parsed.audio : [],
+                        subtitles: Array.isArray(parsed.subtitles) ? parsed.subtitles : []
+                    };
+                    renderEmbeddedTracks();
+                } catch (_) {
+                }
+            };
+            window.__onMkvSubtitleExtracted = function (targetLang, label, srtText) {
+                if (!srtText || !srtText.trim()) {
+                    toast('No text found in embedded subtitle track', 2200);
+                    return;
+                }
+                const cues = parseSubtitles(srtText);
+                if (!cues.length) {
+                    toast('Could not parse embedded subtitle track', 2200);
+                    return;
+                }
+                if (targetLang === 'my') {
+                    state.burmeseSubs = cues;
+                    updateSubFileLabels(null, label || 'Embedded');
+                    toast(`Burmese: ${cues.length} lines`);
+                } else {
+                    state.englishSubs = cues;
+                    updateSubFileLabels(label || 'Embedded', null);
+                    toast(`English: ${cues.length} lines`);
+                }
+                buildTranscript();
+                renderSubtitles();
+            };
+            window.__onPermissionResult = function (granted) {
+                if (granted) {
+                    els.permState.classList.add('hidden');
+                    window.AndroidBridge?.scanVideos?.();
+                } else {
+                    els.permState.classList.remove('hidden');
+                }
+            };
+            window.__onVideosLoaded = function (jsonStr) {
+                try {
+                    state.videos = JSON.parse(jsonStr || '[]');
+                } catch (_) {
+                    state.videos = [];
+                }
+                els.permState.classList.add('hidden');
+                renderLibrary();
+            };
+            window.__onSubFolderChanged = function () {
+                updateSubFolderBar();
+            };
+            window.__androidHandleBack = function () {
+                if (state.inPlayer && state.locked) {
+                    showUnlockHint();
+                    toast('Screen locked — tap unlock button', 1200);
+                    return 'handled';
+                }
+                if (els.wordPopover.classList.contains('visible')) { closeWordPop(); return 'handled'; }
+                const sheets = ['sub-sheet', 'screen-sheet', 'more-sheet', 'study-sheet', 'video-actions-sheet', 'rename-sheet', 'delete-sheet', 'info-sheet'];
+                for (const id of sheets) {
+                    if ($(id).classList.contains('open')) { $(id).classList.remove('open'); return 'handled'; }
+                }
+                if (state.inPlayer) { exitPlayer(); return 'handled'; }
+                if (els.libSearchWrap.classList.contains('open')) {
+                    els.libSearchWrap.classList.remove('open');
+                    els.libSearchInput.value = '';
+                    renderLibrary();
+                    return 'handled';
+                }
+                return 'exit';
+            };
+
+            // ========== Subtitle Style & Layout ==========
+            function edgeShadow(name, color) {
+                const c = color || '#000000';
+                switch (name) {
+                    case 'none': return 'none';
+                    case 'outline-thin': return `1px 1px 0 ${c}, -1px -1px 0 ${c}, 1px -1px 0 ${c}, -1px 1px 0 ${c}`;
+                    case 'outline-med': return `1.5px 1.5px 0 ${c}, -1.5px -1.5px 0 ${c}, 1.5px -1.5px 0 ${c}, -1.5px 1.5px 0 ${c}, 0 1.5px 0 ${c}, 1.5px 0 0 ${c}, 0 -1.5px 0 ${c}, -1.5px 0 0 ${c}`;
+                    case 'outline-thick': return `2px 2px 0 ${c}, -2px -2px 0 ${c}, 2px -2px 0 ${c}, -2px 2px 0 ${c}, 0 2px 0 ${c}, 2px 0 0 ${c}, 0 -2px 0 ${c}, -2px 0 0 ${c}, 0 3px 6px rgba(0,0,0,0.85)`;
+                    case 'shadow': return `0 2px 4px ${c}, 0 4px 12px ${c}`;
+                    case 'outline-shadow': return `1.5px 1.5px 0 ${c}, -1.5px -1.5px 0 ${c}, 1.5px -1.5px 0 ${c}, -1.5px 1.5px 0 ${c}, 0 3px 10px ${c}`;
+                    case 'raised': return `1px 1px 0 rgba(255,255,255,0.28), 2px 2px 3px ${c}, 3px 3px 6px ${c}`;
+                    case 'depressed': return `-1px -1px 0 rgba(255,255,255,0.22), 1px 1px 3px ${c}`;
+                    default: return 'none';
+                }
+            }
+            function applyStyles() {
+                const s = state.style, r = document.documentElement.style, sh = edgeShadow(s.edgeStyle, s.edgeColor);
+                r.setProperty('--en-color', s.enColor); r.setProperty('--en-opacity', String(s.enOpacity / 100));
+                r.setProperty('--en-size', `${s.enSize}px`); r.setProperty('--en-weight', s.enWeight);
+                r.setProperty('--en-font', s.enFont); r.setProperty('--en-shadow', sh);
+                r.setProperty('--my-color', s.myColor); r.setProperty('--my-opacity', String(s.myOpacity / 100));
+                r.setProperty('--my-size', `${s.mySize}px`); r.setProperty('--my-weight', s.myWeight);
+                r.setProperty('--my-font', s.myFont); r.setProperty('--my-shadow', sh);
+                r.setProperty('--sub-bg', hexRgba(s.bgColor, s.bgOpacity / 100));
+                if (s.boxStyle === 'tight') { r.setProperty('--sub-pad-x', s.bgOpacity > 0 ? '6px' : '0px'); r.setProperty('--sub-pad-y', s.bgOpacity > 0 ? '2px' : '0px'); r.setProperty('--sub-radius', '3px'); }
+                else if (s.boxStyle === 'strip') { r.setProperty('--sub-pad-x', '20px'); r.setProperty('--sub-pad-y', '5px'); r.setProperty('--sub-radius', '2px'); }
+                else { r.setProperty('--sub-pad-x', s.bgOpacity > 0 ? '13px' : '4px'); r.setProperty('--sub-pad-y', s.bgOpacity > 0 ? '4px' : '1px'); r.setProperty('--sub-radius', '7px'); }
+                r.setProperty('--sub-bottom-pos', `${s.posBottom}%`); r.setProperty('--sub-top-pos', `${s.posTop}%`);
+                r.setProperty('--sub-gap', `${s.subGap}px`); r.setProperty('--sub-max-width', `${s.subWidth}%`);
+
+                els.previewMy.classList.toggle('blurred', s.layout === 'blur-my');
+                els.previewMy.style.display = (s.layout === 'en' || s.layout === 'off') ? 'none' : 'inline-block';
+                els.previewEn.style.display = (s.layout === 'my' || s.layout === 'off') ? 'none' : 'inline-block';
+                els.pSubBtn.classList.toggle('active', s.layout !== 'off');
+
+                $('en-font').value = s.enFont; $('en-weight').value = s.enWeight;
+                $('en-size').value = String(s.enSize); $('en-size-val').textContent = `${s.enSize}px`;
+                $('en-opacity').value = String(s.enOpacity); $('en-opacity-val').textContent = `${s.enOpacity}%`;
+                $('en-color').value = s.enColor; $('en-color-hex').textContent = s.enColor.toUpperCase();
+                $('my-font').value = s.myFont; $('my-weight').value = s.myWeight;
+                $('my-size').value = String(s.mySize); $('my-size-val').textContent = `${s.mySize}px`;
+                $('my-opacity').value = String(s.myOpacity); $('my-opacity-val').textContent = `${s.myOpacity}%`;
+                $('my-color').value = s.myColor; $('my-color-hex').textContent = s.myColor.toUpperCase();
+                $('edge-style').value = s.edgeStyle; $('edge-color').value = s.edgeColor; $('edge-color-hex').textContent = s.edgeColor.toUpperCase();
+                $('bg-color').value = s.bgColor; $('bg-color-hex').textContent = s.bgColor.toUpperCase();
+                $('bg-opacity').value = String(s.bgOpacity); $('bg-opacity-val').textContent = `${s.bgOpacity}%`;
+                $('pos-bottom').value = String(s.posBottom); $('pos-bottom-val').textContent = `${s.posBottom}%`;
+                $('pos-top').value = String(s.posTop); $('pos-top-val').textContent = `${s.posTop}%`;
+                $('sub-gap').value = String(s.subGap); $('sub-gap-val').textContent = `${s.subGap}px`;
+                $('sub-width').value = String(s.subWidth); $('sub-width-val').textContent = `${s.subWidth}%`;
+                $('en-offset-val').textContent = `${s.enOffset >= 0 ? '+' : ''}${s.enOffset.toFixed(1)}s`;
+                $('my-offset-val').textContent = `${s.myOffset >= 0 ? '+' : ''}${s.myOffset.toFixed(1)}s`;
+                $('pause-word-toggle').checked = s.pauseOnWordClick;
+
+                document.querySelectorAll('#mode-grid .chip-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === s.layout));
+                document.querySelectorAll('#preset-grid .chip-btn').forEach(b => b.classList.toggle('active', b.dataset.preset === s.activePreset));
+                document.querySelectorAll('#box-shape-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.box === s.boxStyle));
+
+                state.lastEnRaw = null; state.lastMyRaw = null;
+                renderSubtitles();
+            }
+
+            // ========== Screen Size / Aspect / Crop / Zoom ==========
+            function applyScreen() {
+                const sc = state.screen;
+                if (state.useVlc) {
+                    window.AndroidBridge?.vlcSetVideoStyle?.(sc.fitMode, sc.aspect, sc.crop, sc.zoom / 100);
+                    window.AndroidBridge?.setScreenBrightness?.(sc.brightness);
+                    els.videoCropFrame.style.width = '100%';
+                    els.videoCropFrame.style.height = '100%';
+                    els.videoTransformWrap.style.width = '100%';
+                    els.videoTransformWrap.style.height = '100%';
+                    els.videoTransformWrap.style.transform = 'none';
+                } else {
+                    document.documentElement.style.setProperty('--video-brightness', String(sc.brightness / 100));
+                    const rect = els.videoStage.getBoundingClientRect();
+                    const sw = rect.width || window.innerWidth, sh = rect.height || window.innerHeight;
+                    const cropR = parseRatio(sc.crop);
+                    if (cropR) {
+                        let cw = sw, ch = cw / cropR;
+                        if (ch > sh) { ch = sh; cw = ch * cropR; }
+                        els.videoCropFrame.style.width = `${Math.round(cw)}px`;
+                        els.videoCropFrame.style.height = `${Math.round(ch)}px`;
+                    } else {
+                        els.videoCropFrame.style.width = '100%';
+                        els.videoCropFrame.style.height = '100%';
+                    }
+                    const aspR = parseRatio(sc.aspect);
+                    if (aspR) {
+                        let vw = sw, vh = vw / aspR;
+                        if (sc.fitMode === 'contain' && vh > sh) { vh = sh; vw = vh * aspR; }
+                        else if (sc.fitMode === 'cover' && vh < sh) { vh = sh; vw = vh * aspR; }
+                        else if (sc.fitMode === 'fill') { vw = sw; vh = sh; }
+                        els.video.style.width = `${Math.round(vw)}px`;
+                        els.video.style.height = `${Math.round(vh)}px`;
+                        els.video.style.maxWidth = 'none'; els.video.style.maxHeight = 'none';
+                        els.video.style.objectFit = 'fill';
+                    } else {
+                        els.video.style.width = cropR ? `${Math.round(sw)}px` : '100%';
+                        els.video.style.height = cropR ? `${Math.round(sh)}px` : '100%';
+                        els.video.style.maxWidth = cropR ? 'none' : '100%';
+                        els.video.style.maxHeight = cropR ? 'none' : '100%';
+                        els.video.style.objectFit = sc.fitMode;
+                    }
+                    els.videoTransformWrap.style.width = cropR ? `${Math.round(sw)}px` : '100%';
+                    els.videoTransformWrap.style.height = cropR ? `${Math.round(sh)}px` : '100%';
+                    els.videoTransformWrap.style.transform = `translateY(${sc.panY}%) scale(${sc.zoom / 100})`;
+                }
+
+                document.querySelectorAll('#fit-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.fit === sc.fitMode));
+                document.querySelectorAll('#aspect-grid .chip-btn').forEach(b => b.classList.toggle('active', b.dataset.aspect === sc.aspect));
+                document.querySelectorAll('#crop-grid .chip-btn').forEach(b => b.classList.toggle('active', b.dataset.crop === sc.crop));
+                $('zoom-range').value = String(sc.zoom); $('zoom-val').textContent = `${sc.zoom}%`;
+                $('pan-y-range').value = String(sc.panY); $('pan-y-val').textContent = `${sc.panY}%`;
+                $('brightness-range').value = String(sc.brightness); $('brightness-val').textContent = `${sc.brightness}%`;
+                els.pScreenLabel.textContent = sc.aspect !== 'auto' ? sc.aspect : (sc.fitMode === 'contain' ? 'Fit' : sc.fitMode === 'cover' ? 'Fill' : 'Stretch');
+            }
+            new ResizeObserver(() => state.inPlayer && applyScreen()).observe(els.videoStage);
+
+            // ========== Subtitles Rendering & Playback Loop ==========
+            function setSubBox(el, cls, html, visible, blurred = false) {
+                el.className = `sub-box ${cls}${visible ? ' visible' : ''}${blurred ? ' blurred' : ''}`;
+                if (visible) { if (el.dataset.key !== html) { el.innerHTML = html; el.dataset.key = html; } }
+                else if (el.dataset.key) { el.innerHTML = ''; el.dataset.key = ''; }
+            }
+            function renderSubtitles() {
+                const t = pCurTime(), mode = state.style.layout;
+                const enHits = getActive(state.englishSubs, t, state.style.enOffset);
+                const myHits = getActive(state.burmeseSubs, t, state.style.myOffset);
+                const enRaw = enHits.map(c => c.html).join('<br>');
+                const myRaw = myHits.map(c => c.html).join('<br>');
+                state.activeEnPlain = enHits.map(c => c.plain).join(' / ');
+                state.activeMyPlain = myHits.map(c => c.plain).join(' / ');
+                if (enRaw !== state.lastEnRaw) {
+                    state.lastEnRaw = enRaw;
+                    state.lastEnInteractive = enRaw ? wrapWords(enRaw) : '';
+                }
+                const blurred = mode === 'blur-my' && Date.now() >= state.peekUntil;
+                els.peekHintPill.classList.toggle('visible', mode === 'blur-my' && !!myRaw && blurred);
+                const enH = state.lastEnInteractive;
+                if (mode === 'off') { setSubBox(els.topSubBox,'','',false); setSubBox(els.bottomSub1,'','',false); setSubBox(els.bottomSub2,'','',false); }
+                else if (mode === 'stacked-my-en' || mode === 'blur-my') { setSubBox(els.topSubBox,'','',false); setSubBox(els.bottomSub1,'sub-my',myRaw,!!myRaw,blurred); setSubBox(els.bottomSub2,'sub-en',enH,!!enRaw); }
+                else if (mode === 'stacked-en-my') { setSubBox(els.topSubBox,'','',false); setSubBox(els.bottomSub1,'sub-en',enH,!!enRaw); setSubBox(els.bottomSub2,'sub-my',myRaw,!!myRaw); }
+                else if (mode === 'split-my-en') { setSubBox(els.topSubBox,'sub-my',myRaw,!!myRaw); setSubBox(els.bottomSub1,'sub-en',enH,!!enRaw); setSubBox(els.bottomSub2,'','',false); }
+                else if (mode === 'split-en-my') { setSubBox(els.topSubBox,'sub-en',enH,!!enRaw); setSubBox(els.bottomSub1,'sub-my',myRaw,!!myRaw); setSubBox(els.bottomSub2,'','',false); }
+                else if (mode === 'en') { setSubBox(els.topSubBox,'','',false); setSubBox(els.bottomSub1,'sub-en',enH,!!enRaw); setSubBox(els.bottomSub2,'','',false); }
+                else if (mode === 'my') { setSubBox(els.topSubBox,'','',false); setSubBox(els.bottomSub1,'sub-my',myRaw,!!myRaw); setSubBox(els.bottomSub2,'','',false); }
+            }
+            let peekT = null;
+            const triggerPeek = (ms = 3200) => {
+                if (state.style.layout !== 'blur-my') return;
+                state.peekUntil = Date.now() + ms; renderSubtitles();
+                clearTimeout(peekT); peekT = setTimeout(renderSubtitles, ms + 40);
+            };
+            let rafId = null;
+            function tick() {
+                if (!state.inPlayer || state.useVlc) return;
+                const v = els.video, t = v.currentTime || 0;
+                if (state.lineLoop && state.lineLoopBounds && !v.paused && t >= state.lineLoopBounds.end) v.currentTime = Math.max(0, state.lineLoopBounds.start);
+                if (state.abA !== null && state.abB !== null && !v.paused && (t >= state.abB || t < state.abA - 0.5)) v.currentTime = state.abA;
+                renderSubtitles(); updateProgress();
+                if (!v.paused && !v.ended) {
+                    if (typeof v.requestVideoFrameCallback === 'function') v.requestVideoFrameCallback(() => !v.paused && tick());
+                    else rafId = requestAnimationFrame(tick);
+                }
+            }
+            function updateProgress() {
+                const d = pDur(), t = pCurTime();
+                const pct = d > 0 ? clamp((t / d) * 100, 0, 100) : 0;
+                els.seekFill.style.width = `${pct}%`; els.seekThumb.style.left = `${pct}%`;
+                els.curTime.textContent = fmtTime(t); els.durTime.textContent = fmtTime(d);
+                if (!state.useVlc && d > 0 && els.video.buffered.length) els.seekBuffer.style.width = `${clamp((els.video.buffered.end(els.video.buffered.length - 1) / d) * 100, 0, 100)}%`;
+                else if (state.useVlc) els.seekBuffer.style.width = '0%';
+                if (d > 0 && state.abA !== null && state.abB !== null) {
+                    els.seekAb.style.display = 'block';
+                    els.seekAb.style.left = `${(state.abA / d) * 100}%`;
+                    els.seekAb.style.width = `${Math.max(0.5, ((state.abB - state.abA) / d) * 100)}%`;
+                } else els.seekAb.style.display = 'none';
+            }
+
+            // ========== Navigation, Loop & Vocab ==========
+            function jumpSub(dir) {
+                const { list, offset } = getTimeline();
+                if (!list.length) { seekBy(dir * 5); return; }
+                const t = pCurTime() - offset;
+                let target = null;
+                if (dir < 0) { target = list[0]; for (let i = list.length - 1; i >= 0; i--) if (list[i].start < t - 0.6) { target = list[i]; break; } }
+                else target = list.find(c => c.start > t + 0.15) || null;
+                if (target) {
+                    pSeekSec(Math.max(0, target.start + offset + 0.01));
+                    if (state.lineLoop) state.lineLoopBounds = { start: Math.max(0, target.start + offset), end: target.end + offset };
+                    renderSubtitles();
+                    updateProgress();
+                }
+            }
+            function replayLine() {
+                const { list, offset } = getTimeline();
+                if (!list.length) { seekBy(-3); return; }
+                const t = pCurTime() - offset;
+                let cue = list.find(c => t >= c.start && t <= c.end);
+                if (!cue) for (let i = list.length - 1; i >= 0; i--) if (list[i].start <= t) { cue = list[i]; break; }
+                if (cue) { pSeekSec(Math.max(0, cue.start + offset + 0.01)); if (pIsPaused()) pPlay(); }
+            }
+            let lrT = null, rrT = null;
+            function seekBy(sec) {
+                if (!state.useVlc && !els.video.src) return;
+                const d = pDur();
+                pSeekSec(clamp(pCurTime() + sec, 0, d || Infinity));
+                updateProgress(); renderSubtitles();
+                if (sec < 0) { els.seekLeft.textContent = `${sec}s`; els.seekLeft.classList.add('show'); clearTimeout(lrT); lrT = setTimeout(() => els.seekLeft.classList.remove('show'), 450); }
+                else { els.seekRight.textContent = `+${sec}s`; els.seekRight.classList.add('show'); clearTimeout(rrT); rrT = setTimeout(() => els.seekRight.classList.remove('show'), 450); }
+            }
+            function buildTranscript() {
+                const en = state.englishSubs, my = state.burmeseSubs, paired = [];
+                if (en.length) en.forEach(e => { const m = my.filter(x => x.start <= e.end + 0.35 && x.end >= e.start - 0.35); paired.push({ start: e.start, end: e.end, enPlain: e.plain, myPlain: m.map(x => x.plain).join(' / ') }); });
+                else my.forEach(m => paired.push({ start: m.start, end: m.end, enPlain: '', myPlain: m.plain }));
+                state.pairedTranscript = paired; renderTranscript();
+            }
+            function renderTranscript() {
+                const q = els.transcriptSearch.value.trim().toLowerCase();
+                const list = state.pairedTranscript.filter(c => !q || `${c.enPlain} ${c.myPlain}`.toLowerCase().includes(q));
+                if (!list.length) { els.transcriptList.innerHTML = `<div style="text-align:center;color:var(--ink-3);padding:32px;">${state.pairedTranscript.length ? 'No matches.' : 'Load subtitles from the Subtitles sheet.'}</div>`; return; }
+                const f = document.createDocumentFragment();
+                list.forEach(c => {
+                    const el = document.createElement('div'); el.className = 'cue-card';
+                    el.innerHTML = `<div class="cue-meta"><span>${fmtTime(c.start)}</span></div>${c.enPlain ? `<div class="cue-en">${esc(c.enPlain)}</div>` : ''}${c.myPlain ? `<div class="cue-my">${esc(c.myPlain)}</div>` : ''}`;
+                    el.addEventListener('click', () => {
+                        const off = state.englishSubs.length ? state.style.enOffset : state.style.myOffset;
+                        pSeekSec(Math.max(0, c.start + off + 0.01));
+                        $('study-sheet').classList.remove('open');
+                        renderSubtitles();
+                        updateProgress();
+                        if (pIsPaused()) pPlay();
+                    });
+                    f.appendChild(el);
+                });
+                els.transcriptList.innerHTML = ''; els.transcriptList.appendChild(f);
+            }
+            function addVocab({ word = '', en = '', my = '', time = 0 }) {
+                if (!word && !en && !my) { toast('No subtitle at current position'); return; }
+                const entry = { id: `${Date.now()}-${Math.random().toString(36).slice(2,6)}`, word: word.trim(), en: en.trim(), my: my.trim(), time: Number(time.toFixed(2)), videoName: state.videoName || 'Video', note: '' };
+                if (state.vocab.some(v => v.word.toLowerCase() === entry.word.toLowerCase() && v.en === entry.en)) { toast('Already saved'); return; }
+                state.vocab.unshift(entry); saveVocab(); toast(entry.word ? `Saved "${entry.word}"` : 'Saved line');
+            }
+            function renderVocabInto(container) {
+                if (!state.vocab.length) {
+                    container.innerHTML = '<div style="text-align:center;color:var(--ink-3);padding:40px 20px;font-size:12.5px;">Tap any English word or the star button while watching to save vocabulary here.</div>';
+                    return;
+                }
+                const f = document.createDocumentFragment();
+                state.vocab.forEach(item => {
+                    const card = document.createElement('div'); card.className = 'cue-card';
+                    const meta = document.createElement('div'); meta.className = 'cue-meta';
+                    const left = document.createElement('span'); left.textContent = `${fmtTime(item.time)} · ${(item.videoName||'').slice(0,22)}`;
+                    const del = document.createElement('button'); del.className = 'btn btn-ghost btn-sm btn-icon-sm'; del.style.height='24px'; del.textContent = '✕';
+                    del.addEventListener('click', (e) => { e.stopPropagation(); state.vocab = state.vocab.filter(x => x.id !== item.id); saveVocab(); });
+                    meta.append(left, del); card.appendChild(meta);
+                    if (item.word) { const w = document.createElement('div'); w.className = 'cue-word'; w.textContent = item.word; card.appendChild(w); }
+                    if (item.en) { const e = document.createElement('div'); e.className = 'cue-en'; e.textContent = item.en; card.appendChild(e); }
+                    if (item.my) { const m = document.createElement('div'); m.className = 'cue-my'; m.textContent = item.my; card.appendChild(m); }
+                    const note = document.createElement('input'); note.type = 'text'; note.className = 'note-field'; note.placeholder = 'Add note…'; note.value = item.note || '';
+                    note.addEventListener('click', e => e.stopPropagation());
+                    note.addEventListener('change', () => { item.note = note.value; saveVocab(); });
+                    card.appendChild(note);
+                    f.appendChild(card);
+                });
+                container.innerHTML = ''; container.appendChild(f);
+            }
+            function renderVocabLists() {
+                const n = state.vocab.length;
+                els.libVocabBadge.textContent = String(n);
+                els.libVocabBadge.classList.toggle('hidden', n === 0);
+                els.studyVocabCount.textContent = n > 0 ? `(${n})` : '';
+                renderVocabInto(els.libVocabList);
+                renderVocabInto(els.playerVocabList);
+            }
+            function renderBookmarks() {
+                const d = pDur(); els.seekBookmarks.innerHTML = '';
+                if (!d || !state.videoName) return;
+                state.vocab.filter(v => v.videoName === state.videoName && v.time >= 0 && v.time <= d).forEach(v => {
+                    const m = document.createElement('div'); m.className = 'seek-mark'; m.style.left = `${(v.time / d) * 100}%`; els.seekBookmarks.appendChild(m);
+                });
+            }
+            function buildVocabPdfHtml() {
+                const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+                const rowsHtml = state.vocab.map((v, i) => `
+                    <tr>
+                        <td class="col-num">${i + 1}</td>
+                        <td class="col-word">${esc(v.word || '—')}</td>
+                        <td class="col-en">${esc(v.en || '—')}</td>
+                        <td class="col-my">${esc(v.my || '—')}</td>
+                        <td class="col-meta">
+                            ${v.note ? `<div class="note">${esc(v.note)}</div>` : ''}
+                            <div class="ts">${esc(fmtTime(v.time))}${v.videoName ? ' · ' + esc(v.videoName) : ''}</div>
+                        </td>
+                    </tr>
+                `).join('');
+                return `<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<title>DualSub Player — Vocabulary Sheet</title>
+<style>
+  @font-face { font-family: 'Poppins'; src: url('fonts/Poppins-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; }
+  @font-face { font-family: 'Poppins'; src: url('fonts/Poppins-SemiBold.ttf') format('truetype'); font-weight: 600 700; font-style: normal; }
+  @font-face { font-family: 'Padauk'; src: url('fonts/Padauk-Regular.ttf') format('truetype'); font-weight: 400 500; font-style: normal; }
+  @font-face { font-family: 'Padauk'; src: url('fonts/Padauk-Bold.ttf') format('truetype'); font-weight: 600 700; font-style: normal; }
+  @page { size: A4; margin: 14mm 12mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Poppins', 'Padauk', 'Noto Sans Myanmar', sans-serif;
+    color: #18181b;
+    background: #ffffff;
+    font-size: 9.5pt;
+    line-height: 1.55;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .doc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 2px solid #18181b;
+  }
+  .doc-head h1 { font-size: 16pt; font-weight: 700; letter-spacing: -0.02em; color: #111114; }
+  .doc-head .sub { font-size: 8.5pt; color: #52525b; margin-top: 2px; }
+  .doc-head .count { font-size: 9pt; font-weight: 600; color: #b85d08; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  th {
+    background: #18181b;
+    color: #ffffff;
+    text-align: left;
+    font-size: 8pt;
+    font-weight: 600;
+    padding: 7px 6px;
+    letter-spacing: 0.02em;
+  }
+  td {
+    border-bottom: 1px solid #e4e4e7;
+    padding: 7px 6px;
+    vertical-align: top;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+  }
+  tbody tr:nth-child(even) td { background: #fafafa; }
+  .col-num { width: 5%; text-align: center; }
+  .col-word { width: 18%; }
+  .col-en { width: 28%; }
+  .col-my { width: 33%; }
+  .col-meta { width: 16%; }
+  td.col-num { color: #71717a; }
+  td.col-word { font-weight: 600; color: #b85d08; }
+  td.col-en { color: #18181b; }
+  td.col-my {
+    font-family: 'Padauk', 'Noto Sans Myanmar', 'Myanmar Text', sans-serif;
+    font-size: 10pt;
+    line-height: 1.78;
+    color: #111827;
+  }
+  th.col-my { font-family: 'Poppins', 'Padauk', 'Noto Sans Myanmar', sans-serif; }
+  td.col-meta { font-size: 8pt; color: #52525b; }
+  td.col-meta .note { color: #18181b; font-family: 'Poppins', 'Padauk', sans-serif; line-height: 1.65; margin-bottom: 3px; }
+  td.col-meta .ts { color: #71717a; font-size: 7.5pt; }
+</style>
+</head>
+<body>
+  <div class="doc-head">
+    <div>
+      <h1>DualSub Player — Vocabulary Sheet</h1>
+      <div class="sub">Exported ${esc(dateStr)}</div>
+    </div>
+    <div class="count">${state.vocab.length} ${state.vocab.length === 1 ? 'item' : 'items'}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th class="col-num">#</th>
+        <th class="col-word">Word</th>
+        <th class="col-en">English</th>
+        <th class="col-my">Burmese (မြန်မာ)</th>
+        <th class="col-meta">Note / Time</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+</body>
+</html>`;
+            }
+
+            function exportPdf() {
+                if (!state.vocab.length) { toast('Nothing to export'); return; }
+                const fname = `DualSub-Vocabulary-${new Date().toISOString().slice(0,10)}.pdf`;
+                const html = buildVocabPdfHtml();
+                if (window.AndroidBridge?.exportVocabPdf) {
+                    toast('Preparing PDF…', 1500);
+                    window.AndroidBridge.exportVocabPdf(fname, html);
+                    return;
+                }
+                const w = window.open('', '_blank');
+                if (w) { w.document.open(); w.document.write(html); w.document.close(); setTimeout(() => w.print(), 300); }
+                else toast('Pop-up blocked — allow pop-ups to print PDF');
+            }
+            const openWordPop = (word) => {
+                if (state.style.pauseOnWordClick && !pIsPaused()) pPause();
+                state.popCtx = { word, en: state.activeEnPlain, my: state.activeMyPlain, time: pCurTime() };
+                $('pop-word').textContent = word; $('pop-en').textContent = state.activeEnPlain || '—';
+                $('pop-my').textContent = state.activeMyPlain || 'No Burmese translation';
+                $('pop-translate').href = `https://translate.google.com/?sl=en&tl=my&text=${encodeURIComponent(word)}&op=translate`;
+                els.wordPopover.classList.add('visible'); pokeControls(6500);
+            };
+            const closeWordPop = () => { els.wordPopover.classList.remove('visible'); state.popCtx = null; };
+
+            // ========== Controls Auto-hide & Sheets ==========
+            let hideT = null;
+            function pokeControls(ms = 2800) {
+                if (state.locked) return;
+                els.playerView.classList.add('controls-visible');
+                clearTimeout(hideT);
+                if (!pIsPaused()) {
+                    hideT = setTimeout(() => {
+                        if (!pIsPaused() && !els.wordPopover.classList.contains('visible')) {
+                            els.playerView.classList.remove('controls-visible');
+                        }
+                    }, ms);
+                }
+            }
+            const closeAllSheets = () => ['sub-sheet','screen-sheet','more-sheet','study-sheet','video-actions-sheet','rename-sheet','delete-sheet','info-sheet'].forEach(id => $(id).classList.remove('open'));
+            document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).classList.remove('open')));
+            document.querySelectorAll('.sheet-backdrop').forEach(bd => bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('open'); }));
+
+            // ========== Bind Events ==========
+            // Library header & tabs
+            $('lib-search-btn').addEventListener('click', () => {
+                const open = els.libSearchWrap.classList.toggle('open');
+                if (open) els.libSearchInput.focus(); else { els.libSearchInput.value = ''; renderLibrary(); }
+            });
+            els.libSearchInput.addEventListener('input', renderLibrary);
+            $('lib-refresh-btn').addEventListener('click', () => {
+                if (isAndroid()) {
+                    if (window.AndroidBridge.hasMediaPermission()) { window.AndroidBridge.scanVideos(); toast('Scanning videos…', 1200); }
+                    else window.AndroidBridge.requestMediaPermission();
+                } else toast('Refresh runs on Android device');
+            });
+            $('lib-subfolder-btn').addEventListener('click', () => window.AndroidBridge?.pickSubtitleFolder?.() || toast('Available on Android'));
+            $('sheet-link-folder-btn').addEventListener('click', () => window.AndroidBridge?.pickSubtitleFolder?.() || toast('Available on Android'));
+            $('unlink-sub-btn').addEventListener('click', () => window.AndroidBridge?.clearSubtitleFolder?.());
+            const openManualPicker = () => {
+                if (state.useVlc && window.AndroidBridge?.openVlcManualVideo) window.AndroidBridge.openVlcManualVideo();
+                else els.manualVideoInput.click();
+            };
+            $('lib-browse-btn').addEventListener('click', openManualPicker);
+            $('empty-browse-btn').addEventListener('click', openManualPicker);
+            $('perm-manual-btn').addEventListener('click', openManualPicker);
+            $('grant-perm-btn').addEventListener('click', () => window.AndroidBridge?.requestMediaPermission?.());
+
+            document.querySelectorAll('[data-lib-tab]').forEach(tab => tab.addEventListener('click', () => {
+                document.querySelectorAll('[data-lib-tab]').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                const isVocab = tab.dataset.libTab === 'vocab';
+                els.libHeading.textContent = isVocab ? 'Vocabulary' : 'Videos';
+                els.libPaneVideos.classList.toggle('hidden', isVocab);
+                els.folderChips.classList.toggle('hidden', isVocab || state.videos.length < 2);
+                els.libPaneVocab.classList.toggle('hidden', !isVocab);
+                els.libVocabFooter.classList.toggle('hidden', !isVocab);
+            }));
+
+            $('lib-export-csv-btn').addEventListener('click', exportPdf);
+            $('p-export-csv-btn').addEventListener('click', exportPdf);
+            const clearVocabFn = () => { if (state.vocab.length && confirm('Clear all saved vocabulary?')) { state.vocab = []; saveVocab(); } };
+            $('lib-clear-vocab-btn').addEventListener('click', clearVocabFn);
+            $('p-clear-vocab-btn').addEventListener('click', clearVocabFn);
+
+            // Manual file inputs
+            els.manualVideoInput.addEventListener('change', (e) => {
+                const f = e.target.files[0]; if (!f) return;
+                state.currentMediaId = null;
+                state.mkvTracks = { audio: [], subtitles: [] };
+                state.activeAudioTrack = 0;
+                renderEmbeddedTracks();
+                enterPlayer(f.name.replace(/\.[^.]+$/, ''), `${f.name}::${f.size}`, URL.createObjectURL(f), true);
+                e.target.value = '';
+            });
+            $('pick-en-btn').addEventListener('click', () => els.enSrtInput.click());
+            $('pick-my-btn').addEventListener('click', () => els.mySrtInput.click());
+            els.enSrtInput.addEventListener('change', (e) => {
+                const f = e.target.files[0]; if (!f) return;
+                const r = new FileReader(); r.onload = ev => { state.englishSubs = parseSubtitles(ev.target.result); updateSubFileLabels(f.name, null); buildTranscript(); renderSubtitles(); toast(`English: ${state.englishSubs.length} lines`); }; r.readAsText(f, 'UTF-8'); e.target.value = '';
+            });
+            els.mySrtInput.addEventListener('change', (e) => {
+                const f = e.target.files[0]; if (!f) return;
+                const r = new FileReader(); r.onload = ev => { state.burmeseSubs = parseSubtitles(ev.target.result); updateSubFileLabels(null, f.name); buildTranscript(); renderSubtitles(); toast(`Burmese: ${state.burmeseSubs.length} lines`); }; r.readAsText(f, 'UTF-8'); e.target.value = '';
+            });
+            els.clearEnBtn.addEventListener('click', () => { state.englishSubs = []; updateSubFileLabels('', null); buildTranscript(); renderSubtitles(); });
+            els.clearMyBtn.addEventListener('click', () => { state.burmeseSubs = []; updateSubFileLabels(null, ''); buildTranscript(); renderSubtitles(); });
+
+            // Player controls
+            $('p-back-btn').addEventListener('click', exitPlayer);
+            $('p-rotate-btn').addEventListener('click', () => {
+                state.orientation = state.orientation === 'landscape' ? 'portrait' : 'landscape';
+                window.AndroidBridge?.setOrientation?.(state.orientation);
+                toast(state.orientation === 'landscape' ? 'Landscape' : 'Portrait', 1000);
+                setTimeout(applyScreen, 160);
+            });
+            $('p-study-btn').addEventListener('click', () => { renderTranscript(); $('study-sheet').classList.add('open'); });
+            $('p-sub-btn').addEventListener('click', () => $('sub-sheet').classList.add('open'));
+            $('p-screen-btn').addEventListener('click', () => $('screen-sheet').classList.add('open'));
+            $('p-more-btn').addEventListener('click', () => $('more-sheet').classList.add('open'));
+            $('p-lock-btn').addEventListener('click', () => setLocked(true));
+            $('lock-shield').addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); showUnlockHint(); }, { passive: false });
+            $('lock-shield').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); showUnlockHint(); });
+            $('unlock-btn').addEventListener('click', (e) => { e.stopPropagation(); setLocked(false); });
+            $('p-save-btn').addEventListener('click', () => addVocab({ en: state.activeEnPlain, my: state.activeMyPlain, time: pCurTime() }));
+
+            // Video management sheet actions (Rename / Delete / Info)
+            $('va-play-btn').addEventListener('click', () => {
+                const v = state.actionVideo;
+                $('video-actions-sheet').classList.remove('open');
+                if (v) openLibraryVideo(v);
+            });
+            $('va-rename-btn').addEventListener('click', () => {
+                const v = state.actionVideo;
+                if (!v) return;
+                $('video-actions-sheet').classList.remove('open');
+                $('rename-input').value = v.title || (v.name || '').replace(/\.[^.]+$/, '');
+                $('rename-sheet').classList.add('open');
+                setTimeout(() => { $('rename-input').focus(); $('rename-input').select(); }, 80);
+            });
+            const submitRename = () => {
+                const v = state.actionVideo;
+                const newName = $('rename-input').value.trim();
+                if (!v || !newName) { toast('Enter a valid name'); return; }
+                $('rename-sheet').classList.remove('open');
+                if (window.AndroidBridge?.renameVideo) {
+                    window.AndroidBridge.renameVideo(v.id, newName);
+                } else {
+                    toast('Rename runs on Android device');
+                }
+            };
+            $('rename-save-btn').addEventListener('click', submitRename);
+            $('rename-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitRename(); });
+            $('va-delete-btn').addEventListener('click', () => {
+                const v = state.actionVideo;
+                if (!v) return;
+                $('video-actions-sheet').classList.remove('open');
+                $('delete-desc').textContent = `Delete "${v.name || v.title || 'this video'}" from your phone?`;
+                $('delete-sheet').classList.add('open');
+            });
+            $('delete-confirm-btn').addEventListener('click', () => {
+                const v = state.actionVideo;
+                $('delete-sheet').classList.remove('open');
+                if (!v) return;
+                if (window.AndroidBridge?.deleteVideo) {
+                    window.AndroidBridge.deleteVideo(v.id);
+                } else {
+                    toast('Delete runs on Android device');
+                }
+            });
+            $('va-info-btn').addEventListener('click', () => {
+                const v = state.actionVideo;
+                if (!v) return;
+                $('video-actions-sheet').classList.remove('open');
+                const extMatch = (v.name || '').match(/\.([^.]+)$/);
+                const extLabel = extMatch ? extMatch[1].toUpperCase() : '';
+                const rows = [
+                    ['Name', v.name || v.title || '—'],
+                    ['Folder', v.folder || '—'],
+                    ['Resolution', (v.width > 0 && v.height > 0) ? `${v.width} × ${v.height}` : '—'],
+                    ['Duration', v.durationMs > 0 ? fmtTime(v.durationMs / 1000) : '—'],
+                    ['Size', fmtSize(v.size) || '—'],
+                    ['Format', v.mime ? (extLabel ? `${extLabel} · ${v.mime}` : v.mime) : (extLabel || '—')]
+                ];
+                const body = $('info-body');
+                body.innerHTML = '';
+                rows.forEach(([k, val]) => {
+                    const row = document.createElement('div');
+                    row.className = 'info-kv';
+                    const ke = document.createElement('span'); ke.className = 'k'; ke.textContent = k;
+                    const ve = document.createElement('span'); ve.className = 'v'; ve.textContent = val;
+                    row.append(ke, ve);
+                    body.appendChild(row);
+                });
+                $('info-sheet').classList.add('open');
+            });
+
+            $('play-btn').addEventListener('click', () => { ensureAudio(); pIsPaused() ? pPlay() : pPause(); });
+            $('prev-btn').addEventListener('click', () => jumpSub(-1));
+            $('next-btn').addEventListener('click', () => jumpSub(1));
+            $('replay-btn').addEventListener('click', replayLine);
+            $('resume-yes-btn').addEventListener('click', () => { if (state.pendingResume !== null) { pSeekSec(state.pendingResume); updateProgress(); renderSubtitles(); } els.resumeBanner.classList.remove('visible'); });
+            $('resume-no-btn').addEventListener('click', () => els.resumeBanner.classList.remove('visible'));
+
+            // Video events (HTML fallback only when LibVLC is inactive)
+            els.video.addEventListener('loadedmetadata', () => { if (state.useVlc) return; els.video.playbackRate = state.speed; updateProgress(); applyScreen(); renderBookmarks(); renderSubtitles(); });
+            els.video.addEventListener('play', () => { if (state.useVlc) return; ensureAudio(); els.playerView.classList.remove('paused'); els.playIcon.innerHTML = SVG_PAUSE; window.AndroidBridge?.setKeepScreenOn?.(true); pokeControls(2400); cancelAnimationFrame(rafId); tick(); });
+            els.video.addEventListener('pause', () => { if (state.useVlc) return; els.playerView.classList.add('paused','controls-visible'); els.playIcon.innerHTML = SVG_PLAY; window.AndroidBridge?.setKeepScreenOn?.(false); saveResume(); });
+            els.video.addEventListener('ended', () => { if (state.useVlc) return; els.playerView.classList.add('paused'); els.playIcon.innerHTML = SVG_PLAY; window.AndroidBridge?.setKeepScreenOn?.(false); saveResume(); });
+            els.video.addEventListener('seeked', () => { if (state.useVlc) return; renderSubtitles(); updateProgress(); });
+            els.video.addEventListener('timeupdate', () => { if (state.useVlc) return; renderSubtitles(); updateProgress(); if (Math.floor(els.video.currentTime) % 5 === 0) saveResume(); });
+            els.video.addEventListener('error', () => { if (!state.useVlc && els.video.src && state.inPlayer) toast('Codec unsupported by WebView', 3600); });
+
+            // Seekbar
+            let seeking = false;
+            const scrubTo = (x) => { const d = pDur(); if (!d) return; const r = els.seekArea.getBoundingClientRect(); pSeekSec(clamp((x - r.left) / (r.width || 1), 0, 1) * d); updateProgress(); renderSubtitles(); };
+            els.seekArea.addEventListener('pointerdown', e => { if (state.locked) return; seeking = true; els.seekArea.setPointerCapture(e.pointerId); scrubTo(e.clientX); pokeControls(4000); });
+            els.seekArea.addEventListener('pointermove', e => seeking && !state.locked && scrubTo(e.clientX));
+            els.seekArea.addEventListener('pointerup', () => { seeking = false; });
+
+            // Subtitle click & peek
+            [els.topSubBox, els.bottomSub1, els.bottomSub2].forEach(b => b.addEventListener('click', e => {
+                if (state.locked) { e.stopPropagation(); showUnlockHint(); return; }
+                e.stopPropagation();
+                const w = e.target.closest('.en-word');
+                if (w?.dataset.word) { openWordPop(w.dataset.word); return; }
+                if (b.classList.contains('sub-my') && state.style.layout === 'blur-my') triggerPeek(3200);
+            }));
+            els.peekHintPill.addEventListener('click', e => { if (state.locked) return; e.stopPropagation(); triggerPeek(3200); });
+            $('pop-close').addEventListener('click', closeWordPop);
+            $('pop-save-word').addEventListener('click', () => state.popCtx && addVocab(state.popCtx));
+            $('pop-save-line').addEventListener('click', () => state.popCtx && addVocab({ word: '', en: state.popCtx.en, my: state.popCtx.my, time: state.popCtx.time }));
+            $('pop-copy').addEventListener('click', () => state.popCtx && navigator.clipboard?.writeText(state.popCtx.word).then(() => toast('Copied')));
+
+            // Touch gestures (Volume right / Brightness left / Double-tap seek / Single-tap toggle)
+            let tInfo = null, lastTap = { t: 0, z: '' }, tapTimer = null;
+            els.gestureLayer.addEventListener('touchstart', e => {
+                if (state.locked) { showUnlockHint(); return; }
+                if (e.touches.length !== 1) return;
+                const tc = e.touches[0], r = els.gestureLayer.getBoundingClientRect();
+                tInfo = { x: tc.clientX, y: tc.clientY, side: tc.clientX < r.left + r.width / 2 ? 'L' : 'R', vol: state.volume, br: state.screen.brightness, h: r.height || 300, moved: false };
+            }, { passive: true });
+            els.gestureLayer.addEventListener('touchmove', e => {
+                if (state.locked) return;
+                if (!tInfo || e.touches.length !== 1) return;
+                const tc = e.touches[0], dy = tInfo.y - tc.clientY, dx = Math.abs(tc.clientX - tInfo.x);
+                if (!tInfo.moved && Math.abs(dy) < 10 && dx < 10) return;
+                if (Math.abs(dy) > dx) {
+                    e.preventDefault(); tInfo.moved = true;
+                    if (tInfo.side === 'R') {
+                        ensureAudio(); state.volume = clamp(Math.round((tInfo.vol + (dy / tInfo.h) * 2.0) * 100) / 100, 0, 2);
+                        applyVolume(); saveSettings(); showHud(SVG_VOL, `${Math.round(state.volume * 100)}%`, (state.volume / 2) * 100);
+                    } else {
+                        state.screen.brightness = Math.round(clamp(tInfo.br + (dy / tInfo.h) * 120, 30, 150) / 5) * 5;
+                        applyScreen(); saveSettings(); showHud(SVG_SUN, `${state.screen.brightness}%`, ((state.screen.brightness - 30) / 120) * 100);
+                    }
+                }
+            }, { passive: false });
+            els.gestureLayer.addEventListener('touchend', e => {
+                if (state.locked) { tInfo = null; showUnlockHint(); e.preventDefault(); return; }
+                if (!tInfo) return;
+                const moved = tInfo.moved, sx = tInfo.x; tInfo = null;
+                if (moved) return;
+                const r = els.gestureLayer.getBoundingClientRect(), rel = (sx - r.left) / (r.width || 1);
+                const z = rel < 0.33 ? 'L' : rel > 0.67 ? 'R' : 'C', now = Date.now();
+                if (now - lastTap.t < 270 && lastTap.z === z) {
+                    clearTimeout(tapTimer); lastTap = { t: 0, z: '' };
+                    if (z === 'L') seekBy(-5); else if (z === 'R') seekBy(5); else { ensureAudio(); pIsPaused() ? pPlay() : pPause(); }
+                } else {
+                    lastTap = { t: now, z };
+                    tapTimer = setTimeout(() => {
+                        if (els.wordPopover.classList.contains('visible')) closeWordPop();
+                        else if (els.playerView.classList.contains('controls-visible') && !pIsPaused()) els.playerView.classList.remove('controls-visible');
+                        else pokeControls(3000);
+                    }, 230);
+                }
+                e.preventDefault();
+            }, { passive: false });
+            els.gestureLayer.addEventListener('click', e => {
+                if (state.locked) { showUnlockHint(); return; }
+                if (e.detail === 2) return;
+                if (els.wordPopover.classList.contains('visible')) { closeWordPop(); return; }
+                if (els.playerView.classList.contains('controls-visible') && !pIsPaused()) els.playerView.classList.remove('controls-visible');
+                else pokeControls(3000);
+            });
+
+            // Tabs inside sheets
+            document.querySelectorAll('[data-sub-tab]').forEach(b => b.addEventListener('click', () => {
+                document.querySelectorAll('[data-sub-tab]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+                ['tracks','style','sync'].forEach(k => $(`sub-pane-${k}`).classList.toggle('active', b.dataset.subTab === k));
+            }));
+            document.querySelectorAll('[data-track-edit]').forEach(b => b.addEventListener('click', () => {
+                document.querySelectorAll('[data-track-edit]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+                $('track-en-controls').style.display = b.dataset.trackEdit === 'en' ? 'flex' : 'none';
+                $('track-my-controls').style.display = b.dataset.trackEdit === 'my' ? 'flex' : 'none';
+            }));
+            document.querySelectorAll('[data-study-tab]').forEach(b => b.addEventListener('click', () => {
+                document.querySelectorAll('[data-study-tab]').forEach(x => x.classList.remove('active')); b.classList.add('active');
+                $('study-pane-transcript').classList.toggle('hidden', b.dataset.studyTab !== 'transcript');
+                $('study-pane-vocab').classList.toggle('hidden', b.dataset.studyTab !== 'vocab');
+            }));
+
+            // Style & mode bindings
+            document.querySelectorAll('#mode-grid .chip-btn').forEach(b => b.addEventListener('click', () => { state.style.layout = b.dataset.mode; applyStyles(); saveSettings(); }));
+            document.querySelectorAll('#preset-grid .chip-btn').forEach(b => b.addEventListener('click', () => { const p = PRESETS[b.dataset.preset]; if (p) { state.style = { ...state.style, ...p, activePreset: b.dataset.preset }; applyStyles(); saveSettings(); } }));
+            const bindS = (id, key, fn = v => v) => { const el = $(id); el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', () => { state.style[key] = fn(el.type === 'checkbox' ? el.checked : el.value); if (key !== 'pauseOnWordClick') state.style.activePreset = ''; applyStyles(); saveSettings(); }); };
+            bindS('pause-word-toggle','pauseOnWordClick'); bindS('en-font','enFont'); bindS('en-weight','enWeight'); bindS('en-size','enSize',Number); bindS('en-opacity','enOpacity',Number); bindS('en-color','enColor');
+            bindS('my-font','myFont'); bindS('my-weight','myWeight'); bindS('my-size','mySize',Number); bindS('my-opacity','myOpacity',Number); bindS('my-color','myColor');
+            bindS('edge-style','edgeStyle'); bindS('edge-color','edgeColor'); bindS('bg-color','bgColor'); bindS('bg-opacity','bgOpacity',Number);
+            bindS('pos-bottom','posBottom',Number); bindS('pos-top','posTop',Number); bindS('sub-gap','subGap',Number); bindS('sub-width','subWidth',Number);
+            document.querySelectorAll('#box-shape-seg .seg-btn').forEach(b => b.addEventListener('click', () => { state.style.boxStyle = b.dataset.box; state.style.activePreset = ''; applyStyles(); saveSettings(); }));
+            document.querySelectorAll('[data-offset]').forEach(b => b.addEventListener('click', () => {
+                const k = b.dataset.offset === 'en' ? 'enOffset' : 'myOffset';
+                state.style[k] = b.dataset.reset ? 0 : clamp(Math.round((state.style[k] + Number(b.dataset.delta)) * 10) / 10, -15, 15);
+                applyStyles(); saveSettings();
+            }));
+            $('reset-styles-btn').addEventListener('click', () => { state.style = { ...DEFAULT_STYLE }; applyStyles(); saveSettings(); toast('Styles reset'); });
+
+            // Screen bindings
+            document.querySelectorAll('#fit-seg .seg-btn').forEach(b => b.addEventListener('click', () => { state.screen.fitMode = b.dataset.fit; applyScreen(); saveSettings(); }));
+            document.querySelectorAll('#aspect-grid .chip-btn').forEach(b => b.addEventListener('click', () => { state.screen.aspect = b.dataset.aspect; applyScreen(); saveSettings(); }));
+            document.querySelectorAll('#crop-grid .chip-btn').forEach(b => b.addEventListener('click', () => { state.screen.crop = b.dataset.crop; applyScreen(); saveSettings(); }));
+            $('zoom-range').addEventListener('input', e => { state.screen.zoom = Number(e.target.value); applyScreen(); saveSettings(); });
+            $('pan-y-range').addEventListener('input', e => { state.screen.panY = Number(e.target.value); applyScreen(); saveSettings(); });
+            $('brightness-range').addEventListener('input', e => { state.screen.brightness = Number(e.target.value); applyScreen(); saveSettings(); });
+            $('reset-video-btn').addEventListener('click', () => { state.screen = { ...DEFAULT_SCREEN }; applyScreen(); saveSettings(); toast('Screen reset'); });
+
+            // Speed / Loop / Volume sheet
+            document.querySelectorAll('#speed-grid .chip-btn').forEach(b => b.addEventListener('click', () => {
+                state.speed = Number(b.dataset.speed);
+                if (state.useVlc) window.AndroidBridge?.vlcSetRate?.(state.speed);
+                else els.video.playbackRate = state.speed;
+                els.pSpeedLabel.textContent = `${state.speed}×`;
+                document.querySelectorAll('#speed-grid .chip-btn').forEach(x => x.classList.toggle('active', Number(x.dataset.speed) === state.speed));
+                saveSettings(); toast(`Speed ${state.speed}×`, 1000);
+            }));
+            $('sheet-line-loop-btn').addEventListener('click', () => {
+                state.lineLoop = !state.lineLoop;
+                if (state.lineLoop) {
+                    const { list, offset } = getTimeline(); const t = pCurTime() - offset;
+                    const cue = list.find(c => t >= c.start && t <= c.end);
+                    if (!cue) { state.lineLoop = false; toast('Seek to a subtitle line first'); return; }
+                    state.lineLoopBounds = { start: Math.max(0, cue.start + offset), end: cue.end + offset };
+                    toast('Line loop ON');
+                } else { state.lineLoopBounds = null; toast('Line loop OFF'); }
+                $('sheet-line-loop-btn').classList.toggle('active', state.lineLoop);
+            });
+            $('sheet-set-a').addEventListener('click', () => { state.abA = pCurTime(); state.abB = null; toast(`A: ${fmtTime(state.abA)}`); });
+            $('sheet-set-b').addEventListener('click', () => { if (state.abA === null) return toast('Set A first'); const t = pCurTime(); if (t <= state.abA + 0.3) return toast('B must be after A'); state.abB = t; $('sheet-ab-loop-btn').classList.add('active'); updateProgress(); toast(`A–B: ${fmtTime(state.abA)}–${fmtTime(state.abB)}`); });
+            $('sheet-clear-ab').addEventListener('click', () => { state.abA = null; state.abB = null; $('sheet-ab-loop-btn').classList.remove('active'); updateProgress(); toast('A–B cleared'); });
+            $('vol-range').addEventListener('input', e => { ensureAudio(); state.volume = Number(e.target.value); applyVolume(); saveSettings(); });
+            els.transcriptSearch.addEventListener('input', renderTranscript);
+            $('auto-scroll-btn').addEventListener('click', () => { state.autoScroll = !state.autoScroll; saveSettings(); $('auto-scroll-btn').style.color = state.autoScroll ? 'var(--accent)' : 'var(--ink-2)'; });
+
+            // Init
+            loadPersisted();
+            els.pSpeedLabel.textContent = `${state.speed}×`;
+            document.querySelectorAll('#speed-grid .chip-btn').forEach(x => x.classList.toggle('active', Number(x.dataset.speed) === state.speed));
+            applyStyles();
+            applyScreen();
+            applyVolume();
+            renderVocabLists();
+            updateSubFolderBar();
+
+            if (isAndroid()) {
+                state.mediaBaseUrl = window.AndroidBridge.getMediaBaseUrl() || '';
+                if (window.AndroidBridge.hasMediaPermission()) {
+                    window.AndroidBridge.scanVideos();
+                } else {
+                    els.permState.classList.remove('hidden');
+                    // Automatically prompt once on first launch like VLC
+                    setTimeout(() => {
+                        if (!window.AndroidBridge.hasMediaPermission()) {
+                            window.AndroidBridge.requestMediaPermission();
+                        }
+                    }, 350);
+                }
+            } else {
+                // Browser preview fallback (no AndroidBridge)
+                els.emptyLibState.classList.remove('hidden');
+            }
+
+            window.addEventListener('beforeunload', saveResume);
+        })();
+    </script>
+</body>
+</html>
