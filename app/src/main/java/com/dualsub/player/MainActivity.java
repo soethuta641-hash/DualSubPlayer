@@ -99,11 +99,40 @@ public class MainActivity extends AppCompatActivity {
     private ParcelFileDescriptor currentPfd;
     private boolean vlcViewsAttached = false;
     private long currentMediaId = -1L;
+    private Uri currentVideoUri = null;
     private long pendingSeekMs = 0L;
+    private long resumePositionMs = 0L;
+    private int resumeAudioTrack = Integer.MIN_VALUE;
+    private int resumeSpuTrack = Integer.MIN_VALUE;
+    private int pendingRestoreAudioTrack = Integer.MIN_VALUE;
+    private int pendingRestoreSpuTrack = Integer.MIN_VALUE;
+    private boolean needsSurfaceReload = false;
+    private boolean isReloadingSurface = false;
+    private boolean pendingPauseAfterReload = false;
+    private String savedFitMode = "contain";
+    private String savedAspect = "auto";
+    private String savedCrop = "none";
+    private float savedZoom = 1.0f;
     private int currentVolumePct = 100;
     private float currentRate = 1.0f;
     private long lastTimePushMs = 0L;
     private final Runnable pushTracksRunnable = this::pushVlcTracksNow;
+    private final Runnable reloadVlcRunnable = this::reloadVlcAfterSurfaceRestore;
+    private final Runnable pauseAfterReloadRunnable = () -> {
+        if (pendingPauseAfterReload && vlcPlayer != null) {
+            pendingPauseAfterReload = false;
+            if (vlcPlayer.isPlaying()) vlcPlayer.pause();
+            vlcPlayer.setVolume(currentVolumePct);
+        }
+    };
+    private final Runnable clearReloadFlagRunnable = () -> {
+        isReloadingSurface = false;
+        if (pendingPauseAfterReload && vlcPlayer != null) {
+            pendingPauseAfterReload = false;
+            if (vlcPlayer.isPlaying()) vlcPlayer.pause();
+            vlcPlayer.setVolume(currentVolumePct);
+        }
+    };
 
     private View customFullscreenView;
     private WebChromeClient.CustomViewCallback customViewCallback;
@@ -239,35 +268,57 @@ public class MainActivity extends AppCompatActivity {
                         mainHandler.post(() -> {
                             if (pendingSeekMs > 0) {
                                 vlcPlayer.setTime(pendingSeekMs);
+                                resumePositionMs = pendingSeekMs;
                                 pendingSeekMs = 0L;
                             }
-                            vlcPlayer.setVolume(currentVolumePct);
                             vlcPlayer.setRate(currentRate);
-                            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                            pushVlcState(true, false, false);
+                            applySavedVlcVideoStyle();
+                            vlcPlayer.updateVideoSurfaces();
+                            if (pendingPauseAfterReload) {
+                                vlcPlayer.setVolume(0);
+                                isReloadingSurface = false;
+                                mainHandler.removeCallbacks(clearReloadFlagRunnable);
+                                mainHandler.removeCallbacks(pauseAfterReloadRunnable);
+                                mainHandler.postDelayed(pauseAfterReloadRunnable, 280);
+                                pushVlcState(false, false, false);
+                            } else {
+                                isReloadingSurface = false;
+                                mainHandler.removeCallbacks(clearReloadFlagRunnable);
+                                vlcPlayer.setVolume(currentVolumePct);
+                                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                                pushVlcState(true, false, false);
+                            }
                             schedulePushTracks();
                         });
                         break;
                     case MediaPlayer.Event.Paused:
                         mainHandler.post(() -> {
-                            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                            pushVlcState(false, false, false);
+                            if (!pendingPauseAfterReload) {
+                                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                                pushVlcState(false, false, false);
+                            }
                         });
                         break;
                     case MediaPlayer.Event.Stopped:
                         mainHandler.post(() -> {
                             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                            pushVlcState(false, false, false);
+                            if (!isReloadingSurface) {
+                                pushVlcState(false, false, false);
+                            }
                         });
                         break;
                     case MediaPlayer.Event.EndReached:
                         mainHandler.post(() -> {
+                            cancelPendingAutoPause();
                             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                             pushVlcState(false, true, false);
                         });
                         break;
                     case MediaPlayer.Event.EncounteredError:
                         mainHandler.post(() -> {
+                            cancelPendingAutoPause();
+                            isReloadingSurface = false;
+                            mainHandler.removeCallbacks(clearReloadFlagRunnable);
                             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                             pushVlcState(false, false, true);
                         });
@@ -275,9 +326,14 @@ public class MainActivity extends AppCompatActivity {
                     case MediaPlayer.Event.TimeChanged:
                     case MediaPlayer.Event.LengthChanged:
                         long now = System.currentTimeMillis();
-                        if (now - lastTimePushMs >= 120 || event.type == MediaPlayer.Event.LengthChanged) {
+                        if (!isReloadingSurface && (now - lastTimePushMs >= 120 || event.type == MediaPlayer.Event.LengthChanged)) {
                             lastTimePushMs = now;
-                            mainHandler.post(() -> pushVlcState(vlcPlayer.isPlaying(), false, false));
+                            mainHandler.post(() -> {
+                                if (!isReloadingSurface) {
+                                    boolean uiPlaying = !pendingPauseAfterReload && vlcPlayer.isPlaying();
+                                    pushVlcState(uiPlaying, false, false);
+                                }
+                            });
                         }
                         break;
                     case MediaPlayer.Event.Vout:
@@ -298,11 +354,69 @@ public class MainActivity extends AppCompatActivity {
         mainHandler.postDelayed(pushTracksRunnable, 160);
     }
 
+    private void resetVlcResumeState(long startMs) {
+        mainHandler.removeCallbacks(reloadVlcRunnable);
+        cancelPendingAutoPause();
+        isReloadingSurface = false;
+        needsSurfaceReload = false;
+        resumePositionMs = Math.max(0L, startMs);
+        resumeAudioTrack = Integer.MIN_VALUE;
+        resumeSpuTrack = Integer.MIN_VALUE;
+        pendingRestoreAudioTrack = Integer.MIN_VALUE;
+        pendingRestoreSpuTrack = Integer.MIN_VALUE;
+    }
+
+    private void cancelPendingAutoPause() {
+        mainHandler.removeCallbacks(pauseAfterReloadRunnable);
+        mainHandler.removeCallbacks(clearReloadFlagRunnable);
+        if (pendingPauseAfterReload) {
+            pendingPauseAfterReload = false;
+            if (vlcPlayer != null) vlcPlayer.setVolume(currentVolumePct);
+        }
+        isReloadingSurface = false;
+    }
+
+    private void applySavedVlcVideoStyle() {
+        if (vlcPlayer == null) return;
+        try {
+            boolean hasCrop = (savedCrop != null && !savedCrop.isEmpty() && !"none".equals(savedCrop));
+            if ("cover".equals(savedFitMode) || hasCrop) {
+                vlcPlayer.setVideoScale(MediaPlayer.ScaleType.SURFACE_FIT_SCREEN);
+            } else if ("fill".equals(savedFitMode)) {
+                vlcPlayer.setVideoScale(MediaPlayer.ScaleType.SURFACE_FILL);
+            } else {
+                vlcPlayer.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
+            }
+            vlcPlayer.setAspectRatio((savedAspect == null || savedAspect.isEmpty() || "auto".equals(savedAspect)) ? null : savedAspect);
+            vlcPlayer.setScale(Math.abs(savedZoom - 1.0f) < 0.02f ? 0f : savedZoom);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void reloadVlcAfterSurfaceRestore() {
+        if (!isPlayerMode || vlcPlayer == null || libVLC == null || currentVideoUri == null) return;
+        isReloadingSurface = true;
+        pendingPauseAfterReload = true;
+        mainHandler.removeCallbacks(clearReloadFlagRunnable);
+        mainHandler.postDelayed(clearReloadFlagRunnable, 1800);
+        pendingRestoreAudioTrack = resumeAudioTrack;
+        pendingRestoreSpuTrack = resumeSpuTrack;
+        vlcLayout.setVisibility(View.VISIBLE);
+        openUriInVlc(currentVideoUri, currentMediaId, resumePositionMs, true);
+        webView.setBackgroundColor(Color.TRANSPARENT);
+        webView.bringToFront();
+        webView.invalidate();
+    }
+
     private void pushVlcState(boolean playing, boolean ended, boolean error) {
         if (webView == null || vlcPlayer == null || !isPlayerMode) return;
         try {
+            long timeMs = Math.max(0L, vlcPlayer.getTime());
+            if (pendingSeekMs > 0 && timeMs < 500) {
+                timeMs = pendingSeekMs;
+            }
             JSONObject o = new JSONObject();
-            o.put("timeMs", Math.max(0L, vlcPlayer.getTime()));
+            o.put("timeMs", timeMs);
             o.put("lengthMs", Math.max(0L, vlcPlayer.getLength()));
             o.put("playing", playing);
             o.put("ended", ended);
@@ -321,6 +435,18 @@ public class MainActivity extends AppCompatActivity {
             JSONArray audio = new JSONArray();
             MediaPlayer.TrackDescription[] aTracks = vlcPlayer.getAudioTracks();
             int curA = vlcPlayer.getAudioTrack();
+            if (pendingRestoreAudioTrack != Integer.MIN_VALUE && aTracks != null && aTracks.length > 0) {
+                for (MediaPlayer.TrackDescription td : aTracks) {
+                    if (td.id == pendingRestoreAudioTrack) {
+                        if (curA != pendingRestoreAudioTrack) {
+                            vlcPlayer.setAudioTrack(pendingRestoreAudioTrack);
+                            curA = pendingRestoreAudioTrack;
+                        }
+                        pendingRestoreAudioTrack = Integer.MIN_VALUE;
+                        break;
+                    }
+                }
+            }
             if (aTracks != null) {
                 for (MediaPlayer.TrackDescription td : aTracks) {
                     JSONObject o = new JSONObject();
@@ -334,6 +460,18 @@ public class MainActivity extends AppCompatActivity {
             JSONArray subs = new JSONArray();
             MediaPlayer.TrackDescription[] sTracks = vlcPlayer.getSpuTracks();
             int curS = vlcPlayer.getSpuTrack();
+            if (pendingRestoreSpuTrack != Integer.MIN_VALUE && sTracks != null && sTracks.length > 0) {
+                for (MediaPlayer.TrackDescription td : sTracks) {
+                    if (td.id == pendingRestoreSpuTrack) {
+                        if (curS != pendingRestoreSpuTrack) {
+                            vlcPlayer.setSpuTrack(pendingRestoreSpuTrack);
+                            curS = pendingRestoreSpuTrack;
+                        }
+                        pendingRestoreSpuTrack = Integer.MIN_VALUE;
+                        break;
+                    }
+                }
+            }
             if (sTracks != null) {
                 for (MediaPlayer.TrackDescription td : sTracks) {
                     JSONObject o = new JSONObject();
@@ -358,7 +496,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void openUriInVlc(Uri uri, long mediaId, long startMs) {
+    private void openUriInVlc(Uri uri, long mediaId, long startMs, boolean silentReloadFrame) {
         if (vlcPlayer == null || libVLC == null) {
             Toast.makeText(this, "VLC engine not ready", Toast.LENGTH_SHORT).show();
             return;
@@ -367,18 +505,21 @@ public class MainActivity extends AppCompatActivity {
             vlcPlayer.stop();
             closeCurrentPfd();
             currentMediaId = mediaId;
+            currentVideoUri = uri;
             pendingSeekMs = Math.max(0L, startMs);
+            resumePositionMs = pendingSeekMs;
 
+            vlcLayout.setVisibility(View.VISIBLE);
             if (!vlcViewsAttached) {
-                vlcLayout.setVisibility(View.VISIBLE);
                 vlcPlayer.attachViews(vlcLayout, null, true, false);
                 vlcViewsAttached = true;
-            } else {
-                vlcLayout.setVisibility(View.VISIBLE);
             }
+            applySavedVlcVideoStyle();
 
             currentPfd = getContentResolver().openFileDescriptor(uri, "r");
             if (currentPfd == null) {
+                isReloadingSurface = false;
+                pendingPauseAfterReload = false;
                 Toast.makeText(this, "Cannot open video file", Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -386,11 +527,13 @@ public class MainActivity extends AppCompatActivity {
             media.setHWDecoderEnabled(true, false);
             vlcPlayer.setMedia(media);
             media.release();
-            vlcPlayer.setVolume(currentVolumePct);
+            vlcPlayer.setVolume(silentReloadFrame ? 0 : currentVolumePct);
             vlcPlayer.setRate(currentRate);
             vlcPlayer.play();
             schedulePushTracks();
         } catch (Exception e) {
+            isReloadingSurface = false;
+            pendingPauseAfterReload = false;
             Toast.makeText(this, "Failed to play video: " + e.getMessage(), Toast.LENGTH_LONG).show();
             pushVlcState(false, false, true);
         }
@@ -408,8 +551,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void stopVlcPlayback() {
         mainHandler.removeCallbacks(pushTracksRunnable);
+        mainHandler.removeCallbacks(reloadVlcRunnable);
+        cancelPendingAutoPause();
         if (vlcPlayer != null) {
             try {
+                vlcPlayer.setVolume(currentVolumePct);
                 vlcPlayer.stop();
                 if (vlcViewsAttached) {
                     vlcPlayer.detachViews();
@@ -420,7 +566,16 @@ public class MainActivity extends AppCompatActivity {
         }
         closeCurrentPfd();
         currentMediaId = -1L;
+        currentVideoUri = null;
         pendingSeekMs = 0L;
+        resumePositionMs = 0L;
+        resumeAudioTrack = Integer.MIN_VALUE;
+        resumeSpuTrack = Integer.MIN_VALUE;
+        pendingRestoreAudioTrack = Integer.MIN_VALUE;
+        pendingRestoreSpuTrack = Integer.MIN_VALUE;
+        needsSurfaceReload = false;
+        isReloadingSurface = false;
+        pendingPauseAfterReload = false;
         vlcLayout.setVisibility(View.GONE);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // Reset screen brightness to system default when returning to library
@@ -534,6 +689,7 @@ public class MainActivity extends AppCompatActivity {
                             String title = stripExtension(name);
                             String key = name + "::" + size;
                             isPlayerMode = true;
+                            resetVlcResumeState(0L);
                             applySystemBarsForPlayer(true);
                             webView.evaluateJavascript(
                                     "window.__onManualVlcOpen && window.__onManualVlcOpen("
@@ -541,7 +697,7 @@ public class MainActivity extends AppCompatActivity {
                                             + JSONObject.quote(key) + ");",
                                     null
                             );
-                            openUriInVlc(uri, -1L, 0L);
+                            openUriInVlc(uri, -1L, 0L, false);
                         }
                     }
                 }
@@ -949,6 +1105,13 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        cancelPendingAutoPause();
+        if (vlcPlayer != null && isPlayerMode && !isReloadingSurface) {
+            long t = vlcPlayer.getTime();
+            if (t > 0) resumePositionMs = t;
+            if (vlcPlayer.getAudioTracksCount() > 0) resumeAudioTrack = vlcPlayer.getAudioTrack();
+            if (vlcPlayer.getSpuTracksCount() > 0) resumeSpuTrack = vlcPlayer.getSpuTrack();
+        }
         if (vlcPlayer != null && vlcPlayer.isPlaying()) {
             vlcPlayer.pause();
         }
@@ -956,11 +1119,54 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        mainHandler.removeCallbacks(reloadVlcRunnable);
+        cancelPendingAutoPause();
+        if (vlcPlayer != null && isPlayerMode && vlcViewsAttached) {
+            long t = vlcPlayer.getTime();
+            if (t > 0) resumePositionMs = t;
+            if (vlcPlayer.getAudioTracksCount() > 0) resumeAudioTrack = vlcPlayer.getAudioTrack();
+            if (vlcPlayer.getSpuTracksCount() > 0) resumeSpuTrack = vlcPlayer.getSpuTrack();
+            try {
+                if (vlcPlayer.isPlaying()) vlcPlayer.pause();
+                vlcPlayer.detachViews();
+            } catch (Exception ignored) {
+            }
+            vlcViewsAttached = false;
+            if (currentVideoUri != null) {
+                needsSurfaceReload = true;
+            }
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (isPlayerMode && vlcPlayer != null && needsSurfaceReload && currentVideoUri != null) {
+            needsSurfaceReload = false;
+            vlcLayout.setVisibility(View.VISIBLE);
+            webView.setBackgroundColor(Color.TRANSPARENT);
+            mainHandler.removeCallbacks(reloadVlcRunnable);
+            mainHandler.postDelayed(reloadVlcRunnable, 120);
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         webView.onResume();
-        if (isPlayerMode) applySystemBarsForPlayer(true);
-        else applySystemBrightness();
+        if (isPlayerMode) {
+            webView.setBackgroundColor(Color.TRANSPARENT);
+            webView.invalidate();
+            applySystemBarsForPlayer(true);
+            if (vlcPlayer != null && !vlcViewsAttached && currentVideoUri != null && !isReloadingSurface) {
+                mainHandler.removeCallbacks(reloadVlcRunnable);
+                mainHandler.postDelayed(reloadVlcRunnable, 120);
+            }
+        } else {
+            applySystemBrightness();
+        }
     }
 
     @Override
@@ -1015,9 +1221,10 @@ public class MainActivity extends AppCompatActivity {
         public void openVlcLibraryVideo(long mediaId, long startMs) {
             runOnUiThread(() -> {
                 isPlayerMode = true;
+                resetVlcResumeState(startMs);
                 applySystemBarsForPlayer(true);
                 Uri uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, mediaId);
-                openUriInVlc(uri, mediaId, startMs);
+                openUriInVlc(uri, mediaId, startMs, false);
             });
         }
 
@@ -1045,13 +1252,25 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void vlcPlay() {
             runOnUiThread(() -> {
-                if (vlcPlayer != null && !vlcPlayer.isPlaying()) vlcPlayer.play();
+                if (vlcPlayer == null) return;
+                cancelPendingAutoPause();
+                if (!vlcViewsAttached && currentVideoUri != null) {
+                    mainHandler.removeCallbacks(reloadVlcRunnable);
+                    needsSurfaceReload = false;
+                    pendingRestoreAudioTrack = resumeAudioTrack;
+                    pendingRestoreSpuTrack = resumeSpuTrack;
+                    openUriInVlc(currentVideoUri, currentMediaId, resumePositionMs, false);
+                    return;
+                }
+                vlcPlayer.setVolume(currentVolumePct);
+                if (!vlcPlayer.isPlaying()) vlcPlayer.play();
             });
         }
 
         @JavascriptInterface
         public void vlcPause() {
             runOnUiThread(() -> {
+                cancelPendingAutoPause();
                 if (vlcPlayer != null && vlcPlayer.isPlaying()) vlcPlayer.pause();
             });
         }
@@ -1060,6 +1279,18 @@ public class MainActivity extends AppCompatActivity {
         public void vlcTogglePlay() {
             runOnUiThread(() -> {
                 if (vlcPlayer == null) return;
+                boolean wasWaitingPause = pendingPauseAfterReload;
+                cancelPendingAutoPause();
+                if (!vlcViewsAttached && currentVideoUri != null) {
+                    mainHandler.removeCallbacks(reloadVlcRunnable);
+                    needsSurfaceReload = false;
+                    pendingRestoreAudioTrack = resumeAudioTrack;
+                    pendingRestoreSpuTrack = resumeSpuTrack;
+                    openUriInVlc(currentVideoUri, currentMediaId, resumePositionMs, false);
+                    return;
+                }
+                vlcPlayer.setVolume(currentVolumePct);
+                if (wasWaitingPause) return;
                 if (vlcPlayer.isPlaying()) vlcPlayer.pause();
                 else vlcPlayer.play();
             });
@@ -1068,8 +1299,10 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void vlcSeekMs(long ms) {
             runOnUiThread(() -> {
+                long target = Math.max(0L, ms);
+                resumePositionMs = target;
                 if (vlcPlayer != null) {
-                    vlcPlayer.setTime(Math.max(0L, ms));
+                    vlcPlayer.setTime(target);
                     pushVlcState(vlcPlayer.isPlaying(), false, false);
                 }
             });
@@ -1087,13 +1320,15 @@ public class MainActivity extends AppCompatActivity {
         public void vlcSetVolume(int pct) {
             runOnUiThread(() -> {
                 currentVolumePct = Math.max(0, Math.min(200, pct));
-                if (vlcPlayer != null) vlcPlayer.setVolume(currentVolumePct);
+                if (vlcPlayer != null && !pendingPauseAfterReload) vlcPlayer.setVolume(currentVolumePct);
             });
         }
 
         @JavascriptInterface
         public void vlcSetAudioTrack(int trackId) {
             runOnUiThread(() -> {
+                resumeAudioTrack = trackId;
+                pendingRestoreAudioTrack = Integer.MIN_VALUE;
                 if (vlcPlayer != null) {
                     vlcPlayer.setAudioTrack(trackId);
                     schedulePushTracks();
@@ -1104,6 +1339,8 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void vlcSetSpuTrack(int trackId) {
             runOnUiThread(() -> {
+                resumeSpuTrack = trackId;
+                pendingRestoreSpuTrack = Integer.MIN_VALUE;
                 if (vlcPlayer != null) {
                     vlcPlayer.setSpuTrack(trackId);
                     schedulePushTracks();
@@ -1119,20 +1356,11 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void vlcSetVideoStyle(String fitMode, String aspect, String crop, float zoom) {
             runOnUiThread(() -> {
-                if (vlcPlayer == null) return;
-                try {
-                    boolean hasCrop = (crop != null && !crop.isEmpty() && !"none".equals(crop));
-                    if ("cover".equals(fitMode) || hasCrop) {
-                        vlcPlayer.setVideoScale(MediaPlayer.ScaleType.SURFACE_FIT_SCREEN);
-                    } else if ("fill".equals(fitMode)) {
-                        vlcPlayer.setVideoScale(MediaPlayer.ScaleType.SURFACE_FILL);
-                    } else {
-                        vlcPlayer.setVideoScale(MediaPlayer.ScaleType.SURFACE_BEST_FIT);
-                    }
-                    vlcPlayer.setAspectRatio((aspect == null || aspect.isEmpty() || "auto".equals(aspect)) ? null : aspect);
-                    vlcPlayer.setScale(Math.abs(zoom - 1.0f) < 0.02f ? 0f : zoom);
-                } catch (Exception ignored) {
-                }
+                savedFitMode = fitMode != null ? fitMode : "contain";
+                savedAspect = aspect != null ? aspect : "auto";
+                savedCrop = crop != null ? crop : "none";
+                savedZoom = zoom;
+                applySavedVlcVideoStyle();
             });
         }
 

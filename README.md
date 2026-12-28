@@ -2,7 +2,7 @@
 
 LibVLC-powered minimalist dark Android video player designed for English–Burmese language learning.
 
-## Download APK (`v2.1.0`)
+## Download APK (`v2.1.1`)
 
 - **Modern 64-bit phones (Recommended):** [DualSubPlayer-arm64-v8a.apk (~23 MB)](https://github.com/soethuta641-hash/DualSubPlayer/raw/main/DualSubPlayer-arm64-v8a.apk)
 - **Older 32-bit phones:** [DualSubPlayer-armeabi-v7a.apk (~20 MB)](https://github.com/soethuta641-hash/DualSubPlayer/raw/main/DualSubPlayer-armeabi-v7a.apk)
