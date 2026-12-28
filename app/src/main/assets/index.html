@@ -975,6 +975,84 @@
         .info-kv:last-child { border-bottom: none; }
         .info-k { color: var(--ink-3); flex-shrink: 0; }
         .info-v { color: var(--ink); text-align: right; word-break: break-word; }
+
+        /* Library multi-select (VLC style) */
+        .lib-select-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            height: 54px;
+            padding: 0 12px;
+            background: #17171c;
+            border-bottom: 1px solid var(--line);
+            flex-shrink: 0;
+        }
+        .sel-count {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--ink);
+        }
+        .v-check {
+            display: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 2px solid rgba(255, 255, 255, 0.36);
+            color: transparent;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+        }
+        .v-check.checked {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #0e0e11;
+        }
+        .video-row.selected {
+            background: rgba(232, 132, 26, 0.12);
+        }
+        #library-view.selecting .lib-header,
+        #library-view.selecting .lib-nav,
+        #library-view.selecting .v-more-btn {
+            display: none !important;
+        }
+        #library-view.selecting .lib-select-bar {
+            display: flex;
+        }
+        #library-view.selecting .folder-chips {
+            margin-top: 8px;
+        }
+        #library-view.selecting .v-check {
+            display: inline-flex;
+        }
+        .lib-select-actions {
+            display: none;
+            align-items: stretch;
+            justify-content: space-around;
+            height: 60px;
+            padding-bottom: env(safe-area-inset-bottom);
+            background: #141418;
+            border-top: 1px solid var(--line);
+            flex-shrink: 0;
+        }
+        #library-view.selecting .lib-select-actions {
+            display: flex;
+        }
+        .sel-act-btn {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            color: var(--ink);
+            font-size: 11px;
+            font-weight: 500;
+        }
+        .sel-act-btn.danger { color: #f08484; }
+        .sel-act-btn:disabled { opacity: 0.35; pointer-events: none; }
+        .sel-act-btn:active { background: rgba(255, 255, 255, 0.07); }
     </style>
 </head>
 <body>
@@ -992,6 +1070,9 @@
                 <h1 id="lib-heading">Videos</h1>
             </div>
             <div class="lib-actions">
+                <button id="lib-select-btn" class="icon-btn" title="Select multiple videos">
+                    <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="7" rx="1.5"/><path d="m5 7.5 1.3 1.3L8.5 6"/><rect x="3" y="13" width="7" height="7" rx="1.5"/><path d="M13 7.5h8M13 16.5h8"/></svg>
+                </button>
                 <button id="lib-search-btn" class="icon-btn" title="Search videos">
                     <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 </button>
@@ -1006,6 +1087,17 @@
                 </button>
             </div>
         </header>
+
+        <!-- Multi-select Header Bar (shown only while selecting) -->
+        <div id="lib-select-bar" class="lib-select-bar">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                <button id="sel-close-btn" class="icon-btn" style="width:36px; height:36px;" title="Cancel selection">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+                <span id="sel-count" class="sel-count">0 selected</span>
+            </div>
+            <button id="sel-all-btn" class="btn btn-sm" style="height:30px; padding:0 12px;">All</button>
+        </div>
 
         <div id="lib-search-wrap" class="lib-search-wrap">
             <input id="lib-search-input" class="search-input" type="search" placeholder="Search videos…">
@@ -1066,6 +1158,26 @@
                 <span id="lib-vocab-badge" class="nav-badge hidden">0</span>
             </button>
         </nav>
+
+        <!-- Multi-select Bottom Action Bar (shown only while selecting) -->
+        <div id="lib-select-actions" class="lib-select-actions" aria-label="Batch video actions">
+            <button id="sel-play-btn" class="sel-act-btn">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M8 5.5v13L19 12z" fill="currentColor" stroke="none"/></svg>
+                <span>Play</span>
+            </button>
+            <button id="sel-share-btn" class="sel-act-btn">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+                <span>Share</span>
+            </button>
+            <button id="sel-info-btn" class="sel-act-btn">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8" r="0.6" fill="currentColor" stroke="none"/></svg>
+                <span>Info</span>
+            </button>
+            <button id="sel-delete-btn" class="sel-act-btn danger">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                <span>Delete</span>
+            </button>
+        </div>
     </div>
 
     <!-- ==================== VIEW 2: FULL-SCREEN VIDEO PLAYER ==================== -->
@@ -1465,7 +1577,7 @@
                     <div class="group-title">Zoom &amp; Brightness</div>
                     <div class="field"><div class="field-head"><span>Zoom</span><span id="zoom-val" class="field-val">100%</span></div><input id="zoom-range" class="slider" type="range" min="50" max="250" step="5" value="100"></div>
                     <div class="field"><div class="field-head"><span>Vertical Shift</span><span id="pan-y-val" class="field-val">0%</span></div><input id="pan-y-range" class="slider" type="range" min="-25" max="25" value="0"></div>
-                    <div class="field"><div class="field-head"><span>Brightness</span><span id="brightness-val" class="field-val">100%</span></div><input id="brightness-range" class="slider" type="range" min="30" max="150" step="5" value="100"></div>
+                    <div class="field"><div class="field-head"><span>Brightness</span><span id="brightness-val" class="field-val">Auto</span></div><input id="brightness-range" class="slider" type="range" min="10" max="100" step="5" value="100"></div>
                 </div>
                 <button id="reset-video-btn" class="btn btn-danger btn-sm">Reset Screen Settings</button>
             </div>
@@ -1556,6 +1668,10 @@
                     <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M8 5.5v13L19 12z" fill="currentColor" stroke="none"/></svg>
                     <span>Play</span>
                 </button>
+                <button id="va-select-btn" class="action-row-btn">
+                    <svg class="ico ico-sm" viewBox="0 0 24 24"><rect x="3" y="5" width="7" height="7" rx="1.5"/><path d="m5 8.5 1.3 1.3L8.5 7"/><path d="M13 8.5h8M13 15.5h8"/><rect x="3" y="13" width="7" height="7" rx="1.5"/></svg>
+                    <span>Select multiple</span>
+                </button>
                 <button id="va-rename-btn" class="action-row-btn">
                     <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                     <span>Rename</span>
@@ -1589,7 +1705,7 @@
     <div id="delete-sheet" class="sheet-backdrop">
         <div class="sheet">
             <div class="sheet-handle"></div>
-            <div class="sheet-head"><h2>Delete Video</h2><button class="icon-btn" style="width:34px;height:34px;" data-close="delete-sheet">✕</button></div>
+            <div class="sheet-head"><h2 id="delete-sheet-title">Delete Video</h2><button class="icon-btn" style="width:34px;height:34px;" data-close="delete-sheet">✕</button></div>
             <div class="sheet-body">
                 <p id="delete-desc" style="font-size:13px; color:var(--ink-2); line-height:1.5;">Delete this video from your phone?</p>
                 <div style="display:flex; gap:8px;">
@@ -1603,7 +1719,7 @@
     <div id="info-sheet" class="sheet-backdrop">
         <div class="sheet">
             <div class="sheet-handle"></div>
-            <div class="sheet-head"><h2>Video Information</h2><button class="icon-btn" style="width:34px;height:34px;" data-close="info-sheet">✕</button></div>
+            <div class="sheet-head"><h2 id="info-sheet-title">Video Information</h2><button class="icon-btn" style="width:34px;height:34px;" data-close="info-sheet">✕</button></div>
             <div class="sheet-body" id="info-body" style="gap:0;"></div>
         </div>
     </div>
@@ -1721,6 +1837,11 @@
                 vlcPlaying: false,
                 vlcTracks: { audio: [], subtitles: [], activeAudio: -1, activeSpu: -1 },
                 locked: false,
+                brightnessOverride: null,
+                selectMode: false,
+                selectedIds: new Set(),
+                pendingDeleteIds: null,
+                playQueue: [],
                 actionVideo: null,
                 mediaBaseUrl: '',
                 videos: [],
@@ -1815,12 +1936,16 @@
                     const s = JSON.parse(localStorage.getItem(K_SETTINGS) || 'null');
                     if (s) {
                         if (s.style) state.style = { ...DEFAULT_STYLE, ...s.style };
-                        if (s.screen) state.screen = { ...DEFAULT_SCREEN, ...s.screen };
+                        if (s.screen) {
+                            const { brightness: _ignored, ...restScreen } = s.screen;
+                            state.screen = { ...DEFAULT_SCREEN, ...restScreen, brightness: 100 };
+                        }
                         if (typeof s.volume === 'number') state.volume = clamp(s.volume, 0, 2);
                         if (typeof s.speed === 'number') state.speed = clamp(s.speed, 0.25, 4);
                         if (typeof s.autoScroll === 'boolean') state.autoScroll = s.autoScroll;
                     }
                 } catch (_) {}
+                state.brightnessOverride = null;
                 try {
                     const v = JSON.parse(localStorage.getItem(K_VOCAB) || '[]');
                     if (Array.isArray(v)) state.vocab = v;
@@ -1830,7 +1955,8 @@
             const saveSettings = () => {
                 clearTimeout(saveT);
                 saveT = setTimeout(() => {
-                    try { localStorage.setItem(K_SETTINGS, JSON.stringify({ style: state.style, screen: state.screen, volume: state.volume, speed: state.speed, autoScroll: state.autoScroll })); } catch (_) {}
+                    const { brightness: _omitBr, ...persistScreen } = state.screen;
+                    try { localStorage.setItem(K_SETTINGS, JSON.stringify({ style: state.style, screen: persistScreen, volume: state.volume, speed: state.speed, autoScroll: state.autoScroll })); } catch (_) {}
                 }, 140);
             };
             const saveVocab = () => {
@@ -1977,8 +2103,48 @@
                 }
             }
 
-            function renderLibrary() {
+            function getVisibleVideos() {
                 const q = els.libSearchInput.value.trim().toLowerCase();
+                return state.videos.filter(v => {
+                    if (state.activeFolder !== 'All' && v.folder !== state.activeFolder) return false;
+                    if (q && !`${v.title} ${v.name} ${v.folder}`.toLowerCase().includes(q)) return false;
+                    return true;
+                });
+            }
+            function getSelectedVideos() {
+                return state.videos.filter(v => state.selectedIds.has(v.id));
+            }
+            function updateSelectUI() {
+                const count = state.selectedIds.size;
+                const vis = getVisibleVideos();
+                els.libraryView.classList.toggle('selecting', state.selectMode);
+                $('sel-count').textContent = `${count} selected`;
+                const allSel = vis.length > 0 && vis.every(v => state.selectedIds.has(v.id));
+                $('sel-all-btn').textContent = allSel ? 'None' : 'All';
+                ['sel-play-btn', 'sel-share-btn', 'sel-info-btn', 'sel-delete-btn'].forEach(id => {
+                    $(id).disabled = count === 0;
+                });
+            }
+            function enterSelectMode(initialId) {
+                state.selectMode = true;
+                if (initialId !== null && initialId !== undefined) state.selectedIds.add(initialId);
+                updateSelectUI();
+                renderLibrary();
+            }
+            function exitSelectMode() {
+                state.selectMode = false;
+                state.selectedIds.clear();
+                updateSelectUI();
+                renderLibrary();
+            }
+            function toggleVideoSelect(id) {
+                if (state.selectedIds.has(id)) state.selectedIds.delete(id);
+                else state.selectedIds.add(id);
+                updateSelectUI();
+                renderLibrary();
+            }
+
+            function renderLibrary() {
                 const folders = ['All', ...Array.from(new Set(state.videos.map(v => v.folder).filter(Boolean))).sort()];
                 if (folders.length > 2) {
                     els.folderChips.classList.remove('hidden');
@@ -1987,18 +2153,14 @@
                         const b = document.createElement('button');
                         b.className = `f-chip${f === state.activeFolder ? ' active' : ''}`;
                         b.textContent = f;
-                        b.addEventListener('click', () => { state.activeFolder = f; renderLibrary(); });
+                        b.addEventListener('click', () => { state.activeFolder = f; if (state.selectMode) updateSelectUI(); renderLibrary(); });
                         els.folderChips.appendChild(b);
                     });
                 } else {
                     els.folderChips.classList.add('hidden');
                 }
 
-                const list = state.videos.filter(v => {
-                    if (state.activeFolder !== 'All' && v.folder !== state.activeFolder) return false;
-                    if (q && !`${v.title} ${v.name} ${v.folder}`.toLowerCase().includes(q)) return false;
-                    return true;
-                });
+                const list = getVisibleVideos();
 
                 if (!state.videos.length) {
                     els.videoList.innerHTML = '';
@@ -2011,8 +2173,13 @@
                 const resumeMap = getResumeMap();
                 const frag = document.createDocumentFragment();
                 list.forEach(v => {
+                    const isSel = state.selectedIds.has(v.id);
                     const row = document.createElement('div');
-                    row.className = 'video-row';
+                    row.className = `video-row${isSel ? ' selected' : ''}`;
+
+                    const check = document.createElement('div');
+                    check.className = `v-check${isSel ? ' checked' : ''}`;
+                    check.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 
                     const thumb = document.createElement('div');
                     thumb.className = 'v-thumb';
@@ -2074,8 +2241,39 @@
                         e.stopPropagation();
                         openVideoActions(v);
                     });
-                    row.append(thumb, info, moreBtn);
-                    row.addEventListener('click', () => openLibraryVideo(v));
+                    row.append(check, thumb, info, moreBtn);
+
+                    // Long-press enters multi-select mode (VLC style)
+                    let lpTimer = null, lpFired = false, lpX = 0, lpY = 0;
+                    const clearLp = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
+                    row.addEventListener('touchstart', (e) => {
+                        if (state.selectMode || e.touches.length !== 1) return;
+                        if (e.target.closest('.v-more-btn')) return;
+                        lpFired = false;
+                        lpX = e.touches[0].clientX; lpY = e.touches[0].clientY;
+                        lpTimer = setTimeout(() => {
+                            lpFired = true;
+                            if (navigator.vibrate) try { navigator.vibrate(25); } catch (_) {}
+                            enterSelectMode(v.id);
+                        }, 450);
+                    }, { passive: true });
+                    row.addEventListener('touchmove', (e) => {
+                        if (!lpTimer || !e.touches.length) return;
+                        if (Math.abs(e.touches[0].clientX - lpX) > 8 || Math.abs(e.touches[0].clientY - lpY) > 8) clearLp();
+                    }, { passive: true });
+                    row.addEventListener('touchend', clearLp, { passive: true });
+                    row.addEventListener('touchcancel', clearLp, { passive: true });
+                    row.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        if (!state.selectMode) { lpFired = true; enterSelectMode(v.id); }
+                    });
+
+                    row.addEventListener('click', () => {
+                        if (lpFired) { lpFired = false; return; }
+                        if (state.selectMode) { toggleVideoSelect(v.id); return; }
+                        state.playQueue = [];
+                        openLibraryVideo(v);
+                    });
                     frag.appendChild(row);
                 });
                 els.videoList.innerHTML = '';
@@ -2124,6 +2322,8 @@
                 state.videoKey = key;
                 state.inPlayer = true;
                 state.locked = false;
+                state.brightnessOverride = null;
+                state.screen.brightness = 100;
                 els.playerView.classList.remove('locked');
                 $('lock-shield').classList.add('hidden');
                 $('unlock-btn').classList.remove('show');
@@ -2186,10 +2386,14 @@
                 }
                 window.AndroidBridge?.setKeepScreenOn?.(false);
                 window.AndroidBridge?.setOrientation?.('portrait');
+                window.AndroidBridge?.setScreenBrightness?.(-1);
                 window.AndroidBridge?.setPlayerMode?.(false);
                 state.inPlayer = false;
                 state.vlcPlaying = false;
                 state.locked = false;
+                state.brightnessOverride = null;
+                state.screen.brightness = 100;
+                state.playQueue = [];
                 els.playerView.classList.remove('locked');
                 $('lock-shield').classList.add('hidden');
                 $('unlock-btn').classList.remove('show');
@@ -2198,6 +2402,7 @@
                 closeWordPop();
                 els.playerView.classList.add('hidden');
                 els.libraryView.classList.remove('hidden');
+                applyScreen();
                 renderLibrary();
                 setTimeout(() => window.AndroidBridge?.setOrientation?.('sensor'), 200);
             }
@@ -2411,6 +2616,14 @@
                         els.playerView.classList.add('paused');
                         els.playIcon.innerHTML = SVG_PLAY;
                         saveResume();
+                        if (state.playQueue && state.playQueue.length > 0) {
+                            const nextV = state.playQueue.shift();
+                            if (nextV) {
+                                toast(`Next: ${nextV.title || nextV.name}`, 1400);
+                                openLibraryVideo(nextV);
+                                return;
+                            }
+                        }
                     }
                     if (s.error) toast('Unable to play this video', 3000);
 
@@ -2514,6 +2727,10 @@
                 } catch (_) {
                     state.videos = [];
                 }
+                const liveIds = new Set(state.videos.map(v => v.id));
+                Array.from(state.selectedIds).forEach(id => { if (!liveIds.has(id)) state.selectedIds.delete(id); });
+                if (state.selectMode && !state.videos.length) exitSelectMode();
+                else if (state.selectMode) updateSelectUI();
                 els.permState.classList.add('hidden');
                 renderLibrary();
             };
@@ -2532,6 +2749,7 @@
                     if ($(id).classList.contains('open')) { $(id).classList.remove('open'); return 'handled'; }
                 }
                 if (state.inPlayer) { exitPlayer(); return 'handled'; }
+                if (state.selectMode) { exitSelectMode(); return 'handled'; }
                 if (els.libSearchWrap.classList.contains('open')) {
                     els.libSearchWrap.classList.remove('open');
                     els.libSearchInput.value = '';
@@ -2607,15 +2825,19 @@
             function applyScreen() {
                 const sc = state.screen;
                 if (state.useVlc) {
-                    window.AndroidBridge?.vlcSetVideoStyle?.(sc.fitMode, sc.aspect, sc.crop, sc.zoom / 100);
-                    window.AndroidBridge?.setScreenBrightness?.(sc.brightness);
+                    if (state.inPlayer) {
+                        window.AndroidBridge?.vlcSetVideoStyle?.(sc.fitMode, sc.aspect, sc.crop, sc.zoom / 100);
+                    }
+                    const brArg = (state.inPlayer && state.brightnessOverride !== null) ? state.brightnessOverride : -1;
+                    window.AndroidBridge?.setScreenBrightness?.(brArg);
                     els.videoCropFrame.style.width = '100%';
                     els.videoCropFrame.style.height = '100%';
                     els.videoTransformWrap.style.width = '100%';
                     els.videoTransformWrap.style.height = '100%';
                     els.videoTransformWrap.style.transform = 'none';
                 } else {
-                    document.documentElement.style.setProperty('--video-brightness', String(sc.brightness / 100));
+                    const brCss = (state.inPlayer && state.brightnessOverride !== null) ? (state.brightnessOverride / 100) : 1;
+                    document.documentElement.style.setProperty('--video-brightness', String(brCss));
                     const rect = els.videoStage.getBoundingClientRect();
                     const sw = rect.width || window.innerWidth, sh = rect.height || window.innerHeight;
                     const cropR = parseRatio(sc.crop);
@@ -2655,7 +2877,9 @@
                 document.querySelectorAll('#crop-grid .chip-btn').forEach(b => b.classList.toggle('active', b.dataset.crop === sc.crop));
                 $('zoom-range').value = String(sc.zoom); $('zoom-val').textContent = `${sc.zoom}%`;
                 $('pan-y-range').value = String(sc.panY); $('pan-y-val').textContent = `${sc.panY}%`;
-                $('brightness-range').value = String(sc.brightness); $('brightness-val').textContent = `${sc.brightness}%`;
+                const brDisp = state.brightnessOverride;
+                $('brightness-range').value = String(brDisp !== null ? brDisp : 100);
+                $('brightness-val').textContent = brDisp !== null ? `${brDisp}%` : 'Auto';
                 els.pScreenLabel.textContent = sc.aspect !== 'auto' ? sc.aspect : (sc.fitMode === 'contain' ? 'Fit' : sc.fitMode === 'cover' ? 'Fill' : 'Stretch');
             }
             new ResizeObserver(() => state.inPlayer && applyScreen()).observe(els.videoStage);
@@ -3004,6 +3228,8 @@
                 document.querySelectorAll('[data-lib-tab]').forEach(t => t.classList.remove('active'));
                 tab.classList.add('active');
                 const isVocab = tab.dataset.libTab === 'vocab';
+                if (isVocab && state.selectMode) exitSelectMode();
+                $('lib-select-btn').classList.toggle('hidden', isVocab);
                 els.libHeading.textContent = isVocab ? 'Vocabulary' : 'Videos';
                 els.libPaneVideos.classList.toggle('hidden', isVocab);
                 els.folderChips.classList.toggle('hidden', isVocab || state.videos.length < 2);
@@ -3058,11 +3284,16 @@
             $('unlock-btn').addEventListener('click', (e) => { e.stopPropagation(); setLocked(false); });
             $('p-save-btn').addEventListener('click', () => addVocab({ en: state.activeEnPlain, my: state.activeMyPlain, time: pCurTime() }));
 
-            // Video management sheet actions (Rename / Delete / Info)
+            // Video management sheet actions (Play / Rename / Info / Select / Delete)
             $('va-play-btn').addEventListener('click', () => {
                 const v = state.actionVideo;
                 $('video-actions-sheet').classList.remove('open');
-                if (v) openLibraryVideo(v);
+                if (v) { state.playQueue = []; openLibraryVideo(v); }
+            });
+            $('va-select-btn').addEventListener('click', () => {
+                const v = state.actionVideo;
+                $('video-actions-sheet').classList.remove('open');
+                if (v) enterSelectMode(v.id);
             });
             $('va-rename-btn').addEventListener('click', () => {
                 const v = state.actionVideo;
@@ -3089,15 +3320,24 @@
                 const v = state.actionVideo;
                 if (!v) return;
                 $('video-actions-sheet').classList.remove('open');
+                state.pendingDeleteIds = [v.id];
+                $('delete-sheet-title').textContent = 'Delete Video';
                 $('delete-desc').textContent = `Delete "${v.name || v.title || 'this video'}" from your phone?`;
                 $('delete-sheet').classList.add('open');
             });
             $('delete-confirm-btn').addEventListener('click', () => {
-                const v = state.actionVideo;
+                const ids = (state.pendingDeleteIds && state.pendingDeleteIds.length)
+                    ? state.pendingDeleteIds.slice()
+                    : (state.actionVideo ? [state.actionVideo.id] : []);
+                state.pendingDeleteIds = null;
                 $('delete-sheet').classList.remove('open');
-                if (!v) return;
-                if (window.AndroidBridge?.deleteVideo) {
-                    window.AndroidBridge.deleteVideo(v.id);
+                if (!ids.length) return;
+                if (ids.length > 1 && window.AndroidBridge?.deleteVideos) {
+                    window.AndroidBridge.deleteVideos(ids.join(','));
+                    exitSelectMode();
+                } else if (ids.length === 1 && window.AndroidBridge?.deleteVideo) {
+                    window.AndroidBridge.deleteVideo(ids[0]);
+                    if (state.selectMode) exitSelectMode();
                 } else {
                     toast('Delete runs on Android device');
                 }
@@ -3106,6 +3346,7 @@
                 const v = state.actionVideo;
                 if (!v) return;
                 $('video-actions-sheet').classList.remove('open');
+                $('info-sheet-title').textContent = 'Video Information';
                 const extMatch = (v.name || '').match(/\.([^.]+)$/);
                 const extLabel = extMatch ? extMatch[1].toUpperCase() : '';
                 const rows = [
@@ -3121,12 +3362,82 @@
                 rows.forEach(([k, val]) => {
                     const row = document.createElement('div');
                     row.className = 'info-kv';
-                    const ke = document.createElement('span'); ke.className = 'k'; ke.textContent = k;
-                    const ve = document.createElement('span'); ve.className = 'v'; ve.textContent = val;
+                    const ke = document.createElement('span'); ke.className = 'info-k'; ke.textContent = k;
+                    const ve = document.createElement('span'); ve.className = 'info-v'; ve.textContent = val;
                     row.append(ke, ve);
                     body.appendChild(row);
                 });
                 $('info-sheet').classList.add('open');
+            });
+
+            // Library multi-select toolbar & batch action bindings
+            $('lib-select-btn').addEventListener('click', () => {
+                if (!getVisibleVideos().length) { toast('No videos to select'); return; }
+                enterSelectMode(null);
+            });
+            $('sel-close-btn').addEventListener('click', exitSelectMode);
+            $('sel-all-btn').addEventListener('click', () => {
+                const vis = getVisibleVideos();
+                if (!vis.length) return;
+                const allSelected = vis.every(v => state.selectedIds.has(v.id));
+                if (allSelected) vis.forEach(v => state.selectedIds.delete(v.id));
+                else vis.forEach(v => state.selectedIds.add(v.id));
+                updateSelectUI();
+                renderLibrary();
+            });
+            $('sel-play-btn').addEventListener('click', () => {
+                const picked = getSelectedVideos();
+                if (!picked.length) return;
+                exitSelectMode();
+                state.playQueue = picked.slice(1);
+                openLibraryVideo(picked[0]);
+                if (picked.length > 1) toast(`Playing ${picked.length} selected videos`, 1400);
+            });
+            $('sel-share-btn').addEventListener('click', () => {
+                const picked = getSelectedVideos();
+                if (!picked.length) return;
+                if (window.AndroidBridge?.shareVideos) {
+                    window.AndroidBridge.shareVideos(picked.map(v => v.id).join(','));
+                } else {
+                    toast('Share runs on Android device');
+                }
+            });
+            $('sel-info-btn').addEventListener('click', () => {
+                const picked = getSelectedVideos();
+                if (!picked.length) return;
+                const totalBytes = picked.reduce((a, v) => a + (v.size || 0), 0);
+                const totalDurSec = picked.reduce((a, v) => a + ((v.durationMs || 0) / 1000), 0);
+                const folders = Array.from(new Set(picked.map(v => v.folder).filter(Boolean)));
+                $('info-sheet-title').textContent = `${picked.length} Selected Videos`;
+                const rows = [
+                    ['Selected', `${picked.length} ${picked.length === 1 ? 'video' : 'videos'}`],
+                    ['Total Size', fmtSize(totalBytes) || '—'],
+                    ['Total Duration', totalDurSec > 0 ? fmtTime(totalDurSec) : '—'],
+                    ['Folders', folders.length ? folders.join(', ') : '—']
+                ];
+                const body = $('info-body');
+                body.innerHTML = '';
+                rows.forEach(([k, val]) => {
+                    const row = document.createElement('div');
+                    row.className = 'info-kv';
+                    const ke = document.createElement('span'); ke.className = 'info-k'; ke.textContent = k;
+                    const ve = document.createElement('span'); ve.className = 'info-v'; ve.textContent = val;
+                    row.append(ke, ve);
+                    body.appendChild(row);
+                });
+                $('info-sheet').classList.add('open');
+            });
+            $('sel-delete-btn').addEventListener('click', () => {
+                const picked = getSelectedVideos();
+                if (!picked.length) return;
+                const totalBytes = picked.reduce((a, v) => a + (v.size || 0), 0);
+                const sz = fmtSize(totalBytes);
+                state.pendingDeleteIds = picked.map(v => v.id);
+                $('delete-sheet-title').textContent = picked.length === 1 ? 'Delete Video' : `Delete ${picked.length} Videos`;
+                $('delete-desc').textContent = picked.length === 1
+                    ? `Delete "${picked[0].name || picked[0].title || 'this video'}" from your phone?`
+                    : `Delete ${picked.length} selected videos${sz ? ` (${sz})` : ''} from your phone?`;
+                $('delete-sheet').classList.add('open');
             });
 
             $('play-btn').addEventListener('click', () => { ensureAudio(); pIsPaused() ? pPlay() : pPause(); });
@@ -3172,7 +3483,7 @@
                 if (state.locked) { showUnlockHint(); return; }
                 if (e.touches.length !== 1) return;
                 const tc = e.touches[0], r = els.gestureLayer.getBoundingClientRect();
-                tInfo = { x: tc.clientX, y: tc.clientY, side: tc.clientX < r.left + r.width / 2 ? 'L' : 'R', vol: state.volume, br: state.screen.brightness, h: r.height || 300, moved: false };
+                tInfo = { x: tc.clientX, y: tc.clientY, side: tc.clientX < r.left + r.width / 2 ? 'L' : 'R', vol: state.volume, br: state.brightnessOverride !== null ? state.brightnessOverride : 50, h: r.height || 300, moved: false };
             }, { passive: true });
             els.gestureLayer.addEventListener('touchmove', e => {
                 if (state.locked) return;
@@ -3185,8 +3496,10 @@
                         ensureAudio(); state.volume = clamp(Math.round((tInfo.vol + (dy / tInfo.h) * 2.0) * 100) / 100, 0, 2);
                         applyVolume(); saveSettings(); showHud(SVG_VOL, `${Math.round(state.volume * 100)}%`, (state.volume / 2) * 100);
                     } else {
-                        state.screen.brightness = Math.round(clamp(tInfo.br + (dy / tInfo.h) * 120, 30, 150) / 5) * 5;
-                        applyScreen(); saveSettings(); showHud(SVG_SUN, `${state.screen.brightness}%`, ((state.screen.brightness - 30) / 120) * 100);
+                        const nb = Math.round(clamp(tInfo.br + (dy / tInfo.h) * 100, 10, 100) / 5) * 5;
+                        state.brightnessOverride = nb;
+                        state.screen.brightness = nb;
+                        applyScreen(); showHud(SVG_SUN, `${nb}%`, ((nb - 10) / 90) * 100);
                     }
                 }
             }, { passive: false });
@@ -3256,8 +3569,19 @@
             document.querySelectorAll('#crop-grid .chip-btn').forEach(b => b.addEventListener('click', () => { state.screen.crop = b.dataset.crop; applyScreen(); saveSettings(); }));
             $('zoom-range').addEventListener('input', e => { state.screen.zoom = Number(e.target.value); applyScreen(); saveSettings(); });
             $('pan-y-range').addEventListener('input', e => { state.screen.panY = Number(e.target.value); applyScreen(); saveSettings(); });
-            $('brightness-range').addEventListener('input', e => { state.screen.brightness = Number(e.target.value); applyScreen(); saveSettings(); });
-            $('reset-video-btn').addEventListener('click', () => { state.screen = { ...DEFAULT_SCREEN }; applyScreen(); saveSettings(); toast('Screen reset'); });
+            $('brightness-range').addEventListener('input', e => {
+                const v = Number(e.target.value);
+                state.brightnessOverride = v;
+                state.screen.brightness = v;
+                applyScreen();
+            });
+            $('reset-video-btn').addEventListener('click', () => {
+                state.brightnessOverride = null;
+                state.screen = { ...DEFAULT_SCREEN };
+                applyScreen();
+                saveSettings();
+                toast('Screen reset (system brightness)');
+            });
 
             // Speed / Loop / Volume sheet
             document.querySelectorAll('#speed-grid .chip-btn').forEach(b => b.addEventListener('click', () => {

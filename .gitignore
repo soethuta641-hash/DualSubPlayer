@@ -16,5 +16,6 @@ local.properties
 *.jks
 *.keystore
 *.apk
-!/DualSubPlayer.apk
+!/DualSubPlayer-arm64-v8a.apk
+!/DualSubPlayer-armeabi-v7a.apk
 *.aab

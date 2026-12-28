@@ -115,6 +115,9 @@ public class MainActivity extends AppCompatActivity {
     private long pendingRenameId = -1L;
     private String pendingRenameName = null;
     private long pendingDeleteId = -1L;
+    private final ArrayList<Long> pendingDeleteQueue = new ArrayList<>();
+    private int pendingDeleteDoneCount = 0;
+    private int pendingDeleteRequestedCount = 0;
     private Runnable pendingStorageAction = null;
 
     private ActivityResultLauncher<Intent> fileChooserLauncher;
@@ -144,6 +147,7 @@ public class MainActivity extends AppCompatActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(Color.parseColor("#0e0e11"));
         getWindow().setNavigationBarColor(Color.parseColor("#0e0e11"));
+        applySystemBrightness();
         WindowInsetsControllerCompat insetsCtrl =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         if (insetsCtrl != null) {
@@ -474,14 +478,23 @@ public class MainActivity extends AppCompatActivity {
                 new ActivityResultContracts.StartIntentSenderForResult(),
                 result -> {
                     if (result.getResultCode() == Activity.RESULT_OK) {
-                        // On Android 11+, createDeleteRequest already deleted the item once approved
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R && pendingDeleteId > 0) {
-                            performMediaStoreDelete(pendingDeleteId, false);
+                            performMediaStoreDeleteSingleApproved(pendingDeleteId);
                         } else {
-                            notifyVideoDeleted();
+                            int count = Math.max(1, pendingDeleteRequestedCount);
+                            pendingDeleteRequestedCount = 0;
+                            pendingDeleteQueue.clear();
+                            pendingDeleteId = -1L;
+                            notifyVideosDeleted(count);
                         }
+                    } else {
+                        int done = pendingDeleteDoneCount;
+                        pendingDeleteQueue.clear();
+                        pendingDeleteId = -1L;
+                        pendingDeleteDoneCount = 0;
+                        pendingDeleteRequestedCount = 0;
+                        if (done > 0) notifyVideosDeleted(done);
                     }
-                    pendingDeleteId = -1L;
                 }
         );
 
@@ -678,45 +691,106 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void performMediaStoreDelete(long mediaId, boolean allowPrompt) {
-        Uri uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, mediaId);
-        ContentResolver resolver = getContentResolver();
-        if (allowPrompt && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    private void applySystemBrightness() {
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        if (lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
+            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            getWindow().setAttributes(lp);
+        }
+    }
+
+    private static ArrayList<Long> parseIdCsv(String idsCsv) {
+        ArrayList<Long> ids = new ArrayList<>();
+        if (idsCsv == null || idsCsv.trim().isEmpty()) return ids;
+        for (String part : idsCsv.split(",")) {
             try {
-                pendingDeleteId = mediaId;
-                PendingIntent pi = MediaStore.createDeleteRequest(resolver, Collections.singletonList(uri));
+                long id = Long.parseLong(part.trim());
+                if (id > 0 && !ids.contains(id)) ids.add(id);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return ids;
+    }
+
+    private void performMediaStoreDeleteBatch(ArrayList<Long> ids) {
+        if (ids == null || ids.isEmpty()) return;
+        ContentResolver resolver = getContentResolver();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            ArrayList<Uri> uris = new ArrayList<>();
+            for (Long id : ids) {
+                uris.add(ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id));
+            }
+            try {
+                pendingDeleteQueue.clear();
+                pendingDeleteId = -1L;
+                pendingDeleteRequestedCount = uris.size();
+                PendingIntent pi = MediaStore.createDeleteRequest(resolver, uris);
                 deleteRequestLauncher.launch(new IntentSenderRequest.Builder(pi.getIntentSender()).build());
                 return;
             } catch (Exception ignored) {
             }
         }
-        try {
-            int deleted = resolver.delete(uri, null, null);
-            if (deleted > 0) {
-                notifyVideoDeleted();
-            } else {
-                Toast.makeText(this, "Could not delete video", Toast.LENGTH_SHORT).show();
-            }
-        } catch (SecurityException se) {
-            if (!allowPrompt) {
-                Toast.makeText(this, "Permission denied to delete", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && se instanceof RecoverableSecurityException) {
-                pendingDeleteId = mediaId;
-                PendingIntent pi = ((RecoverableSecurityException) se).getUserAction().getActionIntent();
-                deleteRequestLauncher.launch(new IntentSenderRequest.Builder(pi.getIntentSender()).build());
-            } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-                pendingStorageAction = () -> performMediaStoreDelete(mediaId, false);
-                writePermLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE);
-            } else {
-                Toast.makeText(this, "Permission denied to delete", Toast.LENGTH_SHORT).show();
-            }
-        }
+        pendingDeleteQueue.clear();
+        pendingDeleteQueue.addAll(ids);
+        pendingDeleteDoneCount = 0;
+        pendingDeleteRequestedCount = ids.size();
+        processNextQueuedDelete(true);
     }
 
-    private void notifyVideoDeleted() {
-        Toast.makeText(this, "Video deleted", Toast.LENGTH_SHORT).show();
+    private void performMediaStoreDeleteBatch(java.util.List<Long> ids) {
+        performMediaStoreDeleteBatch(new ArrayList<>(ids));
+    }
+
+    private void processNextQueuedDelete(boolean allowPrompt) {
+        ContentResolver resolver = getContentResolver();
+        while (!pendingDeleteQueue.isEmpty()) {
+            long mediaId = pendingDeleteQueue.get(0);
+            Uri uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, mediaId);
+            try {
+                int deleted = resolver.delete(uri, null, null);
+                pendingDeleteQueue.remove(0);
+                if (deleted > 0) pendingDeleteDoneCount++;
+            } catch (SecurityException se) {
+                if (!allowPrompt) {
+                    pendingDeleteQueue.remove(0);
+                    continue;
+                }
+                if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && se instanceof RecoverableSecurityException) {
+                    pendingDeleteId = mediaId;
+                    PendingIntent pi = ((RecoverableSecurityException) se).getUserAction().getActionIntent();
+                    deleteRequestLauncher.launch(new IntentSenderRequest.Builder(pi.getIntentSender()).build());
+                    return;
+                } else if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+                    pendingStorageAction = () -> processNextQueuedDelete(false);
+                    writePermLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+                    return;
+                } else {
+                    pendingDeleteQueue.remove(0);
+                }
+            }
+        }
+        int done = pendingDeleteDoneCount;
+        pendingDeleteDoneCount = 0;
+        pendingDeleteId = -1L;
+        if (done > 0) notifyVideosDeleted(done);
+        else Toast.makeText(this, "Could not delete selected video(s)", Toast.LENGTH_SHORT).show();
+    }
+
+    private void performMediaStoreDeleteSingleApproved(long mediaId) {
+        Uri uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, mediaId);
+        try {
+            int deleted = getContentResolver().delete(uri, null, null);
+            if (deleted > 0) pendingDeleteDoneCount++;
+        } catch (SecurityException ignored) {
+        }
+        pendingDeleteQueue.remove(Long.valueOf(mediaId));
+        pendingDeleteId = -1L;
+        processNextQueuedDelete(true);
+    }
+
+    private void notifyVideosDeleted(int count) {
+        String msg = count <= 1 ? "Video deleted" : (count + " videos deleted");
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
         scanVideosInBackground();
     }
 
@@ -886,6 +960,7 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         webView.onResume();
         if (isPlayerMode) applySystemBarsForPlayer(true);
+        else applySystemBrightness();
     }
 
     @Override
@@ -1065,14 +1140,19 @@ public class MainActivity extends AppCompatActivity {
         public void setScreenBrightness(int pct) {
             runOnUiThread(() -> {
                 WindowManager.LayoutParams lp = getWindow().getAttributes();
-                if (pct == 100) {
+                if (!isPlayerMode || pct <= 0 || pct > 100) {
                     lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
                 } else {
-                    float val = Math.max(0.06f, Math.min(1.0f, pct / 100f));
+                    float val = Math.max(0.05f, Math.min(1.0f, pct / 100f));
                     lp.screenBrightness = val;
                 }
                 getWindow().setAttributes(lp);
             });
+        }
+
+        @JavascriptInterface
+        public void resetScreenBrightness() {
+            runOnUiThread(MainActivity.this::applySystemBrightness);
         }
 
         @JavascriptInterface
@@ -1097,7 +1177,41 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void deleteVideo(long mediaId) {
             if (mediaId <= 0) return;
-            runOnUiThread(() -> performMediaStoreDelete(mediaId, true));
+            runOnUiThread(() -> performMediaStoreDeleteBatch(Collections.singletonList(mediaId)));
+        }
+
+        @JavascriptInterface
+        public void deleteVideos(String idsCsv) {
+            ArrayList<Long> ids = parseIdCsv(idsCsv);
+            if (ids.isEmpty()) return;
+            runOnUiThread(() -> performMediaStoreDeleteBatch(ids));
+        }
+
+        @JavascriptInterface
+        public void shareVideos(String idsCsv) {
+            ArrayList<Long> ids = parseIdCsv(idsCsv);
+            if (ids.isEmpty()) return;
+            runOnUiThread(() -> {
+                ArrayList<Uri> uris = new ArrayList<>();
+                for (Long id : ids) {
+                    uris.add(ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id));
+                }
+                Intent intent;
+                if (uris.size() == 1) {
+                    intent = new Intent(Intent.ACTION_SEND);
+                    intent.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+                } else {
+                    intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                    intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+                }
+                intent.setType("video/*");
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                try {
+                    startActivity(Intent.createChooser(intent, uris.size() == 1 ? "Share Video" : "Share Videos"));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "No app available to share videos", Toast.LENGTH_SHORT).show();
+                }
+            });
         }
 
         @JavascriptInterface
@@ -1155,6 +1269,7 @@ public class MainActivity extends AppCompatActivity {
                 if (!active) {
                     stopVlcPlayback();
                 }
+                applySystemBrightness();
                 applySystemBarsForPlayer(active);
             });
         }
